@@ -3,7 +3,7 @@
 
 **Goal:** Admin and Staff download attendance and project expense reports in Excel and PDF, with totals matching the screens exactly.
 
-**Depends on:** T-16
+**Depends on:** T-16, T-21, T-22
 
 **Build**
 
@@ -20,7 +20,7 @@
 
 - [ ] Both reports download in both formats and open correctly in Excel and a PDF viewer.
 - [ ] Totals in the files equal the totals on `/attendance` and `/projects/{project}` for the same filters.
-- [ ] Workers get 403.
+- [ ] Warehousemen (T-22, no `reports.export`) get 403; workers cannot sign in (T-21) and are sent to `/login`.
 
 **Tests**
 
@@ -28,7 +28,7 @@
 - Feature: the export collection has one row per counted session in the date range and none outside it.
 - Feature: PDF endpoint responds with `application/pdf`.
 - Feature: project report grand total equals `runningExpenses()` for the same project and range.
-- Feature: worker gets 403 on `/reports` and on each export URL.
+- Feature (data provider): on `/reports` and on each export URL — admin 200, staff 200, warehouseman 403, a signed-in worker redirected to `/login` (T-21), guest redirected to `/login`.
 
 ## Definition of done
 
