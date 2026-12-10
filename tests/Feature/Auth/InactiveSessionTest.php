@@ -14,11 +14,11 @@ class InactiveSessionTest extends TestCase
     public function testALoggedInUserIsLoggedOutOnTheNextRequestAfterBeingDeactivated(): void
     {
         $admin = User::factory()->admin()->create();
-        $worker = User::factory()->worker()->create();
+        $staff = User::factory()->staff()->create();
 
-        $this->actingAs($worker)->get(route('clock'))->assertOk();
+        $this->actingAs($staff)->get(route('clock'))->assertOk();
 
-        app(UserService::class)->deactivate($worker, $admin);
+        app(UserService::class)->deactivate($staff, $admin);
 
         $this->get(route('clock'))
             ->assertRedirect(route('login'))
@@ -29,10 +29,10 @@ class InactiveSessionTest extends TestCase
     public function testADeactivatedUserCannotComeBackWithTheRememberCookie(): void
     {
         $admin = User::factory()->admin()->create();
-        $worker = User::factory()->worker()->create();
+        $staff = User::factory()->staff()->create();
 
         $login = $this->post(route('login.store'), [
-            'username' => $worker->username,
+            'username' => $staff->username,
             'password' => 'password',
             'remember' => 'on',
         ]);
@@ -41,7 +41,7 @@ class InactiveSessionTest extends TestCase
 
         $this->assertNotNull($recaller, 'Logging in with "Remember me" should set a remember cookie.');
 
-        app(UserService::class)->deactivate($worker, $admin);
+        app(UserService::class)->deactivate($staff, $admin);
 
         $this->flushSession();
         $this->app['auth']->forgetGuards();
@@ -56,11 +56,11 @@ class InactiveSessionTest extends TestCase
     public function testADeactivatedUsersLivewireRequestGetsPageExpired(): void
     {
         $admin = User::factory()->admin()->create();
-        $worker = User::factory()->worker()->create();
+        $staff = User::factory()->staff()->create();
 
-        $this->actingAs($worker)->get(route('clock'))->assertOk();
+        $this->actingAs($staff)->get(route('clock'))->assertOk();
 
-        app(UserService::class)->deactivate($worker, $admin);
+        app(UserService::class)->deactivate($staff, $admin);
 
         $this->withHeaders(['X-Livewire' => 'true'])
             ->postJson(route('default-livewire.update'), ['components' => []])
@@ -70,6 +70,6 @@ class InactiveSessionTest extends TestCase
 
     public function testActiveUsersAreNotAffected(): void
     {
-        $this->actingAs(User::factory()->worker()->create())->get(route('clock'))->assertOk();
+        $this->actingAs(User::factory()->staff()->create())->get(route('clock'))->assertOk();
     }
 }

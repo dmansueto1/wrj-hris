@@ -39,7 +39,7 @@ When finished, list every file you created or changed.
 - Money and hours are stored as `DECIMAL(…, 2)`. Calculations use whole centavos (integers) with half-up rounding; never use floats for money.
 - Timezone `Asia/Manila`. Currency shown as `₱ 1,234.56`.
 - Records are soft-deleted (archived), never hard-deleted.
-- Roles: `admin`, `staff`, `worker` (Spatie permission). Every route and Livewire action checks permissions.
+- Roles: `admin`, `staff`, `warehouseman`, `worker` (Spatie permission). Workers cannot sign in; they clock in at the kiosk (T-21). Every route and Livewire action checks permissions.
 - Tests are PHPUnit test classes (`class XxxTest extends Tests\TestCase`) with camelCase methods such as `public function testFieldMustReturnNullOrEmpty(): void`, run by `php artisan test` (Pest is only the runner; do not write Pest-style `test()` / `it()` / `expect()` tests). Feature tests `use RefreshDatabase;`. Use `#[DataProvider]` for repeated cases. Unit tests go in `tests/Unit`, feature tests in `tests/Feature`. Use model factories for test data.
 - Out of scope for Phase 1: two-factor authentication, passkeys, registration, email verification, native mobile apps, offline mode, payroll.
 
@@ -81,9 +81,11 @@ When finished, list every file you created or changed.
 | T-16 | Project running expenses page | Materials & Expenses | T-10, T-15 |
 | T-16.1 | Late on attendance tables | Additional | T-11.2, T-11.3, T-11.4, T-14.1 |
 | T-17 | Audit log | Audit, Reports & Release | T-12, T-15 |
-| T-18 | Reports and exports | Audit, Reports & Release | T-16 |
-| T-19 | Demo data, QA and release readiness | Audit, Reports & Release | All |
-| T-20 | Roles and permissions screen | Additional | T-02, T-05, T-06 |
+| T-18 | Reports and exports | Audit, Reports & Release | T-16, T-21, T-22 |
+| T-19 | Demo data, QA and release readiness | Audit, Reports & Release | All (incl. T-20, T-21, T-22) |
+| T-20 | Roles and permissions screen | Additional | T-02, T-05, T-06, T-17, T-21, T-22 |
+| T-21 | Block worker sign-in | Additional | T-04, T-10.1 |
+| T-22 | Warehouseman role | Additional | T-21, T-15, T-06 |
 
 ## Epic 1 – Foundation
 
@@ -647,7 +649,7 @@ The last three tickets make every sensitive change traceable, give the client ex
 
 **Goal:** Admin and Staff download attendance and project expense reports in Excel and PDF, with totals matching the screens exactly.
 
-**Depends on:** T-16
+**Depends on:** T-16, T-21, T-22
 
 **Build**
 
@@ -664,7 +666,7 @@ The last three tickets make every sensitive change traceable, give the client ex
 
 - [ ] Both reports download in both formats and open correctly in Excel and a PDF viewer.
 - [ ] Totals in the files equal the totals on `/attendance` and `/projects/{project}` for the same filters.
-- [ ] Workers get 403.
+- [ ] Warehousemen (T-22, no `reports.export`) get 403; workers cannot sign in (T-21) and are sent to `/login`.
 
 **Tests**
 
@@ -672,30 +674,30 @@ The last three tickets make every sensitive change traceable, give the client ex
 - Feature: the export collection has one row per counted session in the date range and none outside it.
 - Feature: PDF endpoint responds with `application/pdf`.
 - Feature: project report grand total equals `runningExpenses()` for the same project and range.
-- Feature: worker gets 403 on `/reports` and on each export URL.
+- Feature (data provider): on `/reports` and on each export URL — admin 200, staff 200, warehouseman 403, a signed-in worker redirected to `/login` (T-21), guest redirected to `/login`.
 
 ### T-19 – Demo data, QA and release readiness
 
 **Goal:** realistic demo data for the client walkthrough, a fully green test suite, and a checked production setup.
 
-**Depends on:** all previous tickets
+**Depends on:** all previous tickets, including T-20, T-21 and T-22 (build T-19 last)
 
 **Build**
 
-- `DemoDataSeeder` (refuses to run when `APP_ENV=production`): 1 admin, 2 staff, 10 workers with rates from ₱70 to ₱120, 3 Ongoing projects and 1 Completed, 15 materials, 2 weeks of morning and afternoon sessions (some workers switching projects mid-day), material entries on each project, and one flagged session.
+- `DemoDataSeeder` (refuses to run when `APP_ENV=production`): 1 admin, 2 staff, 1 warehouseman (T-22), 10 workers with rates from ₱70 to ₱120 (workers clock in only at the kiosk, T-21), 3 Ongoing projects and 1 Completed, 15 materials, 2 weeks of morning and afternoon sessions (some workers switching projects mid-day), material entries on each project, and one flagged session.
 - Coverage: install PCOV (or use Xdebug) and run `php artisan test --coverage --min=70`.
 - Smoke test: as Admin, every main page returns 200.
-- Production checklist in `README.md`: `APP_ENV=production`, `APP_DEBUG=false`, HTTPS, `php artisan migrate --force`, `php artisan optimize`, `npm run build`, cron `* * * * * php artisan schedule:run`, daily database backup, default admin password changed.
+- Production checklist in `README.md`: `APP_ENV=production`, `APP_DEBUG=false`, HTTPS, `php artisan migrate --force`, `php artisan optimize`, `npm run build`, cron `* * * * * php artisan schedule:run`, `php artisan db:seed --class=RolesAndPermissionsSeeder --force` after every deploy that adds a permission or role (without `app.sign-in`, T-21, nobody can sign in), daily database backup, default admin password changed.
 
 **Acceptance criteria**
 
 - [ ] `php artisan migrate:fresh --seed --seeder=DemoDataSeeder` builds a complete demo in one command.
 - [ ] All tests pass and coverage meets PRD section 10.1 (at least 90% for `app/Support/Costing` and `app/Services`, 70% overall).
-- [ ] Manual UAT passes: on a phone, a worker clocks in to Project A, out for lunch, in to Project B, out; Staff record hollow blocks 100 × ₱30; Admin corrects a flagged session; project pages and exports show the expected amounts.
+- [ ] Manual UAT passes: at the kiosk (`/kiosk`) on a phone or site tablet, a worker clocks in to Project A, out for lunch, in to Project B, out; the same worker's correct password on `/login` is rejected as incorrect credentials; Staff record hollow blocks 100 × ₱30; the warehouseman signs in and records a material purchase; Admin corrects a flagged session; project pages and exports show the expected amounts.
 
 **Tests**
 
-- Feature: `DemoDataSeeder` runs on a fresh database without errors.
+- Feature: `DemoDataSeeder` runs on a fresh database without errors and creates one user of each role (admin, staff, warehouseman) plus 10 workers.
 - Feature: `DemoDataSeeder` throws when the environment is production.
 - Feature (data provider of routes): admin gets 200 on `/clock`, `/attendance`, `/attendance/mine`, `/projects`, `/materials`, `/material-entries`, `/users`, `/reports`.
 
@@ -1150,69 +1152,75 @@ The last three tickets make every sensitive change traceable, give the client ex
 
 ### T-20 – Roles and permissions screen
 
-**Goal:** an Admin opens Admin → Roles & Permissions, ticks which permissions the Staff and Worker roles have, and saves; the menus, pages and actions of every user with that role follow the change at once.
+**Goal:** an Admin opens Admin → Roles & Permissions, ticks which permissions the Staff, Warehouseman and Worker roles have, and saves; the menus, pages and actions of every user with that role follow the change at once.
 
-**Depends on:** T-02, T-05, T-06
+**Depends on:** T-02, T-05, T-06, T-17, T-21, T-22 (build T-21 and T-22 before this ticket)
 
 **Current implementation**
 
-- `database/seeders/RolesAndPermissionsSeeder.php` (T-02) holds the PRD section 3 table in `ROLE_PERMISSIONS` (roles `admin`, `staff`, `worker`; 10 permissions: `attendance.clock`, `attendance.view-own`, `attendance.view-all`, `attendance.correct`, `users.manage`, `projects.manage`, `materials.manage`, `material-entries.create`, `expenses.view`, `reports.export`). `run()` calls `Role::firstOrCreate(...)->syncPermissions($permissions)`, so **every run resets each role to the defaults** — it would wipe out changes made on the new screen and must change.
-- `UserFactory::withRole()` runs the seeder when the role does not exist yet; `tests/Feature/RolesAndPermissionsTest.php` checks each role has exactly the table above after seeding (still true for a fresh seed).
-- Every route and Livewire action already checks permissions, not roles: menu items and their route middleware come from `App\Support\Navigation::items()` / `middlewareFor()` (`permission:…`), and components check `Auth::user()->can('…')` in `boot()`. So changing a role's permissions changes what its users can see and do, with no other code change.
-- `App\Models\User::ROLES` = `['admin', 'staff', 'worker']`; T-06 lets the Admin pick a user's role on `/users/create` and `/users/{user}/edit` (`users.manage`, behind `password.confirm`). Roles themselves are not created or renamed in this ticket.
-- `spatie/laravel-activitylog` is installed and its `activity_log` table is migrated, but nothing writes to it yet (T-17 adds the History panels).
+- `database/seeders/RolesAndPermissionsSeeder.php` (T-02, extended by later tickets) holds the PRD section 3 table in `ROLE_PERMISSIONS`. After T-21 and T-22 it has roles `admin`, `staff`, `warehouseman`, `worker` and 15 permissions: `app.sign-in` (T-21), `attendance.clock`, `attendance.view-own`, `attendance.view-all`, `attendance.correct`, `users.manage`, `projects.manage`, `materials.manage`, `material-entries.create`, `expenses.view`, `reports.export`, `devices.manage` (T-11.1), `settings.manage` (T-14.1), `dashboard.overview` (T-15.1), `audit.view` (T-17). `run()` calls `Role::firstOrCreate(...)->syncPermissions($permissions)`, so **every run resets each role to the defaults** — it would wipe out changes made on the new screen and must change.
+- `app.sign-in` (T-21) decides who may sign in to the web app: the sign-in page treats a user without it as wrong credentials, and `App\Http\Middleware\EnsureUserCanSignIn` signs out a signed-in user who loses it. Workers do not have it; they clock in at `/kiosk` (which checks `attendance.clock` only).
+- `UserFactory::withRole()` runs the seeder when the role does not exist yet (`admin()`, `staff()`, `warehouseman()`, `worker()` states); `tests/Feature/RolesAndPermissionsTest.php` checks each role has exactly the table above after seeding (still true for a fresh seed).
+- Every route and Livewire action already checks permissions, not roles: menu items and their route middleware come from `App\Support\Navigation::items()` / `middlewareFor()` (`permission:…`), and components check `Auth::user()->can('…')` in `boot()`. So changing a role's permissions changes what its users can see and do, with no other code change. Two role checks remain and are not affected by this screen: `AdminStaffIdleTimeout` (`hasAnyRole(['admin', 'staff', 'warehouseman'])`) and `MaterialEntryService::canChange()` (`hasRole('admin')` may change any entry).
+- `App\Models\User::ROLES` = `['admin', 'staff', 'worker', 'warehouseman']`; T-06 lets the Admin pick a user's role on `/users/create` and `/users/{user}/edit` (`users.manage`, behind `password.confirm`). Roles themselves are not created or renamed in this ticket.
+- `spatie/laravel-activitylog` is installed and T-17 (built) writes and shows the audit log; reuse its History panel patterns if a role's history is shown later (not in this ticket).
 - Page building blocks to reuse: `<x-page-header>`, `<x-data-card>`, `<x-status-badge>`, `btn-accent`, `flux:checkbox`, `flux:modal`, `Flux::toast()`.
 
 **Build**
 
 - New permission `roles.manage`, Admin only:
   - Add it to `RolesAndPermissionsSeeder::ROLE_PERMISSIONS['admin']`.
-  - Change `run()` so it never overwrites saved changes: create missing permissions and roles with `firstOrCreate`; give a role its default permissions only when the role was just created (`wasRecentlyCreated`), and give a permission to its default roles only when the permission was just created. Running the seeder again on an edited database changes nothing; a permission added by a later ticket still reaches its default roles once.
+  - Change `run()` so it never overwrites saved changes: create missing permissions and roles with `firstOrCreate`; give a role its default permissions only when the role was just created (`wasRecentlyCreated`), and give a permission to its default roles only when the permission was just created. Running the seeder again on an edited database changes nothing; a permission or role added by a later ticket still reaches its defaults once.
 - `App\Support\PermissionCatalog` (labels only, no logic): for each permission name, a short label, a one-line description in simple English, and a group, in display order:
+  - Access: `app.sign-in` "Sign in to the web app" (description: "Without it the user can only clock in at the kiosk.").
   - Time: `attendance.clock` "Clock in and out", `attendance.view-own` "See own attendance", `attendance.view-all` "See everyone's attendance", `attendance.correct` "Correct attendance".
   - Operations: `projects.manage` "Manage projects", `materials.manage` "Manage materials", `material-entries.create` "Record material purchases", `expenses.view` "See project expenses".
-  - Admin: `users.manage` "Manage users and hourly rates", `reports.export` "Export reports", `dashboard.overview` "See the admin dashboard" (T-15.1), `roles.manage` "Manage roles and permissions".
+  - Admin: `users.manage` "Manage users and hourly rates", `devices.manage` "Approve devices", `settings.manage` "Change system settings", `reports.export` "Export reports", `dashboard.overview` "See the admin dashboard", `audit.view` "See change history", `roles.manage` "Manage roles and permissions".
   - `PermissionCatalog::all()` returns them grouped; a unit test fails if a permission in the seeder has no catalog entry.
 - `App\Services\RolePermissionService`:
-  - `matrix(): array<string, list<string>>` — current permission names per role (`admin`, `staff`, `worker`).
-  - `update(array $grants, User $admin): void` — `$grants` is `['staff' => [...], 'worker' => [...]]`. Inside a DB transaction: reject unknown roles or permission names (`ValidationException`); the `admin` role is never changed (it always keeps every permission); `roles.manage` can never be given to `staff` or `worker`; `syncPermissions()` only on roles whose set actually changed; then `app(PermissionRegistrar::class)->forgetCachedPermissions()`.
-  - `restoreDefaults(User $admin): void` — sets `staff` and `worker` back to `RolesAndPermissionsSeeder::ROLE_PERMISSIONS` through `update()`.
-  - Each changed role writes one activity: `activity('roles')->performedOn($role)->causedBy($admin)->withProperties(['old' => [...], 'new' => [...]])->log('Changed permissions')` (PRD 8 audit; T-17 shows it later).
+  - `EDITABLE_ROLES = ['staff', 'warehouseman', 'worker']`.
+  - `matrix(): array<string, list<string>>` — current permission names per role (`admin`, `staff`, `warehouseman`, `worker`).
+  - `update(array $grants, User $admin): void` — `$grants` is `['staff' => [...], 'warehouseman' => [...], 'worker' => [...]]`. Inside a DB transaction: reject unknown roles or permission names (`ValidationException`); the `admin` role is never changed (it always keeps every permission, including `app.sign-in`, so an Admin can never lock everyone out); `roles.manage` can never be given to a non-admin role; `syncPermissions()` only on roles whose set actually changed; then `app(PermissionRegistrar::class)->forgetCachedPermissions()`.
+  - `restoreDefaults(User $admin): void` — sets `staff`, `warehouseman` and `worker` back to `RolesAndPermissionsSeeder::ROLE_PERMISSIONS` through `update()`.
+  - Each changed role writes one activity: `activity('roles')->performedOn($role)->causedBy($admin)->withProperties(['old' => [...], 'new' => [...]])->log('Changed permissions')` (PRD 8 audit).
 - Livewire `App\Livewire\Roles\Index` (class in `app/Livewire/Roles/Index.php`, view `resources/views/livewire/roles/index.blade.php`), `#[Title('Roles & Permissions')]`:
   - `boot()`: `abort_unless(Auth::user()?->can('roles.manage'), 403)`; `save()` and `restoreDefaults()` also run behind that check.
   - `public array $grants` (role → permission → bool) loaded from `matrix()`; `#[Computed] hasChanges` compares it with the saved matrix; `save()` calls `update()`, reloads `$grants`, and toasts "Permissions saved. Users see the change on their next page load."; `discard()` reloads the saved matrix.
-- Menu and route: add to `Navigation::items()` `['label' => 'Roles & Permissions', 'url' => 'roles', 'route' => 'roles.index', 'group' => 'Admin', 'icon' => 'shield-check', 'permissions' => ['roles.manage'], 'component' => Roles\Index::class, 'middleware' => ['password.confirm']]` (after Users, before Reports). The route is registered by the existing loop in `routes/web.php`.
+  - When a save removes `app.sign-in` from a role, show a confirm `flux:modal` first: "Users with this role will be signed out and can only clock in at the kiosk. Continue?"
+- Menu and route: add to `Navigation::items()` `['label' => 'Roles & Permissions', 'url' => 'roles', 'route' => 'roles.index', 'group' => 'Admin', 'icon' => 'shield-check', 'permissions' => ['roles.manage'], 'component' => Roles\Index::class, 'middleware' => ['password.confirm']]` (after Users, before Devices). The route is registered by the existing loop in `routes/web.php`.
 - Page design (standard pattern, light theme, brand tokens only):
-  - `<x-page-header>` "Roles & Permissions", description "Choose what each role can see and do. Admin always has every permission." Actions on the right: "Restore defaults" (secondary button, opens a confirm `flux:modal`: "Set Staff and Worker back to the standard permissions?") and "Save changes" (`btn-accent`, disabled until `hasChanges`).
-  - The matrix inside `<x-data-card>`: a `flux:table` with columns Permission (label in bold, description below in `text-zinc-500`), Admin, Staff, Worker (centered `flux:checkbox`), with a group heading row per group (Time / Operations / Admin, small uppercase, `bg-brand-page`). The Admin column is always checked and disabled with a lock icon and the tooltip "Admin always has every permission"; the Staff and Worker boxes on the `roles.manage` row are unchecked and disabled ("Only Admin can manage roles"). This is a fixed settings grid of 11 rows, so it is not paginated (exception to the rows-per-page rule).
-  - Phone (`md:hidden`): one card per permission with its label, description and three labeled checkboxes (Admin / Staff / Worker) in a row.
+  - `<x-page-header>` "Roles & Permissions", description "Choose what each role can see and do. Admin always has every permission." Actions on the right: "Restore defaults" (secondary button, opens a confirm `flux:modal`: "Set Staff, Warehouseman and Worker back to the standard permissions?") and "Save changes" (`btn-accent`, disabled until `hasChanges`).
+  - The matrix inside `<x-data-card>`: a `flux:table` with columns Permission (label in bold, description below in `text-zinc-500`), Admin, Staff, Warehouseman, Worker (centered `flux:checkbox`), with a group heading row per group (Access / Time / Operations / Admin, small uppercase, `bg-brand-page`). The Admin column is always checked and disabled with a lock icon and the tooltip "Admin always has every permission"; the Staff, Warehouseman and Worker boxes on the `roles.manage` row are unchecked and disabled ("Only Admin can manage roles"). This is a fixed settings grid of 16 rows, so it is not paginated (exception to the rows-per-page rule).
+  - Phone (`md:hidden`): one card per permission with its label, description and four labeled checkboxes (Admin / Staff / Warehouseman / Worker) in a 2 × 2 grid.
   - While `hasChanges`, a sticky bar at the bottom of the card: "You have unsaved changes" with "Discard" and "Save changes".
 - Update existing tests that list every menu route or every permission so they include `roles.index` / `roles.manage` (e.g. `NavigationTest`, `RouteAuthorizationTest`, `RolesAndPermissionsTest`).
 
 **Acceptance criteria**
 
-- [ ] Admin sees "Roles & Permissions" under Admin in the sidebar; Staff and Worker do not, and get 403 on `/roles`.
-- [ ] Ticking "Manage materials" for Worker and saving lets a worker open `/materials` (200) and shows Materials in their menu; unticking it and saving gives 403 again.
-- [ ] The Admin column cannot be changed, and `roles.manage` cannot be given to Staff or Worker, even with a tampered Livewire request.
-- [ ] "Restore defaults" puts Staff and Worker back to exactly the PRD section 3 table.
+- [ ] Admin sees "Roles & Permissions" under Admin in the sidebar; Staff and Warehouseman do not, and get 403 on `/roles`; a worker cannot sign in (T-21).
+- [ ] Ticking "Manage materials" for Warehouseman and saving lets a warehouseman open `/materials` (200) and shows Materials in their menu; unticking it and saving gives 403 again.
+- [ ] Ticking "Sign in to the web app" for Worker and saving lets a worker sign in on `/login`; unticking it (after the confirm) signs signed-in workers out on their next page load, and the kiosk keeps working for them either way.
+- [ ] The Admin column cannot be changed, and `roles.manage` cannot be given to Staff, Warehouseman or Worker, even with a tampered Livewire request.
+- [ ] "Restore defaults" puts Staff, Warehouseman and Worker back to exactly the PRD section 3 table.
 - [ ] Running `php artisan db:seed --class=RolesAndPermissionsSeeder` after a change keeps the change.
 - [ ] Each saved change to a role is in `activity_log` with the Admin as causer and the old and new permission lists.
 
 **Tests**
 
-- Unit: every permission in `RolesAndPermissionsSeeder::ROLE_PERMISSIONS` has a `PermissionCatalog` entry with a label, description and group, and the catalog has no extra names.
-- Feature (data provider): `/roles` — admin 200 (after password confirmation), staff 403, worker 403; guest redirected to login.
-- Feature: after a fresh seed, admin has all 11 permissions including `roles.manage`; staff and worker match the PRD table (update `RolesAndPermissionsTest`).
+- Unit: every permission in `RolesAndPermissionsSeeder::ROLE_PERMISSIONS` has a `PermissionCatalog` entry with a label, description and group, and the catalog has no extra names (16 entries).
+- Feature (data provider): `/roles` — admin 200 (after password confirmation), staff 403, warehouseman 403, a signed-in worker redirected to `/login`; guest redirected to `/login`.
+- Feature: after a fresh seed, admin has all 16 permissions including `roles.manage` and `app.sign-in`; staff, warehouseman and worker match the PRD table (update `RolesAndPermissionsTest`).
 - Feature: give `staff` an extra permission with `RolePermissionService::update()`, run the seeder again, and the extra permission is still there.
-- Feature: Livewire — tick `grants.worker.materials.manage`, `save()` → worker can open `/materials`; untick and save → 403.
-- Feature: Livewire — setting `grants.admin.users.manage` to false or `grants.staff.roles.manage` to true and calling `save()` leaves both unchanged (admin keeps it, staff never gets it).
-- Feature: `update()` with an unknown permission name throws a validation error and changes nothing.
-- Feature: `restoreDefaults()` after changes gives Staff and Worker exactly the PRD table.
+- Feature: Livewire — tick `grants.warehouseman.materials.manage`, `save()` → warehouseman can open `/materials`; untick and save → 403.
+- Feature: Livewire — tick `grants.worker.app.sign-in`, `save()` → a worker can sign in on `/login`; untick and save → a signed-in worker is redirected to `/login` on the next request.
+- Feature: Livewire — setting `grants.admin.users.manage` or `grants.admin.app.sign-in` to false, or `grants.staff.roles.manage` / `grants.warehouseman.roles.manage` to true, and calling `save()` leaves all of them unchanged.
+- Feature: `update()` with an unknown role or permission name throws a validation error and changes nothing.
+- Feature: `restoreDefaults()` after changes gives Staff, Warehouseman and Worker exactly the PRD table.
 - Feature: one save that changes Staff writes one `activity_log` row with `causer_id` = the admin and properties `old` and `new`.
 - Feature: "Save changes" is disabled with no changes, enabled after ticking a box, and `discard()` restores the saved state.
-- Feature: a staff user calling the component's `save()` directly gets 403.
+- Feature: a staff or warehouseman user calling the component's `save()` directly gets 403.
 
-**Verify:** log in as Admin → Admin → Roles & Permissions; tick "Manage materials" for Worker and save; log in as a worker in another browser and see Materials in the menu; untick, save, refresh and confirm it is gone; check a phone width of 375 px.
+**Verify:** log in as Admin → Admin → Roles & Permissions; tick "Manage materials" for Warehouseman and save; log in as a warehouseman in another browser and see Materials in the menu; untick, save, refresh and confirm it is gone; tick "Sign in to the web app" for Worker, confirm a worker can sign in, then restore defaults; check a phone width of 375 px.
 
 #### Definition of done
 
@@ -1682,6 +1690,139 @@ Feature, `tests/Feature/Attendance/LateTest.php`. Use `$this->travelTo()`; give 
 - Change the grace period in System Settings and reload.
 
 ## Definition of done
+
+- [ ] All acceptance criteria met
+- [ ] All listed tests written and passing; full suite passes with `php artisan test`
+- [ ] Screens work at phone width (375 px) and desktop width
+- [ ] No errors in the browser console or `storage/logs/laravel.log`
+- [ ] Code formatted with `./vendor/bin/pint`
+
+### T-21 – Block worker sign-in
+
+**Goal:** a Worker can no longer sign in to the web app: their correct username and password on the sign-in page get the same "These credentials do not match our records." answer as a wrong password, while they keep clocking in and out at the shared kiosk.
+
+**Depends on:** T-04, T-10.1 (both built)
+
+**Current implementation**
+
+- `App\Actions\Fortify\AuthenticateUser::__invoke(Request $request): ?User` finds the user by `username` (lowercased), returns `null` for a wrong password, and throws a `ValidationException` with `auth.inactive` for an inactive user after the password is correct. It is used in two places:
+  - `App\Providers\FortifyServiceProvider::configureActions()` → `Fortify::authenticateUsing(new AuthenticateUser)` (the sign-in page);
+  - `App\Services\KioskService::verify()` (constructor-injected), which checks kiosk credentials without signing anyone in and then requires `attendance.clock`. **The kiosk must keep working for workers**, so the worker block cannot be added unconditionally inside `AuthenticateUser`.
+- When the `authenticateUsing` callback returns `null`, Fortify answers with `auth.failed` and increments `App\Support\Auth\LoginRateLimiter` (key `username|ip`, attempts and minutes from System Settings, shared with the kiosk). So a `null` return already counts as a failed attempt.
+- `database/seeders/RolesAndPermissionsSeeder.php`: `ROLE_PERMISSIONS` for `admin`, `staff`, `worker`; `run()` creates missing permissions and calls `syncPermissions()` on every role, so a new permission reaches its roles on the next seed.
+- Web middleware group (`bootstrap/app.php`): `UseBuiltAssetsForOtherHosts`, `EnsureUserIsActive`, `AdminStaffIdleTimeout`, `EnsurePasswordChanged`. `App\Http\Middleware\EnsureUserIsActive` is the pattern to copy: it logs out a signed-in user who no longer qualifies, invalidates the session, `abort(419)` on Livewire requests, otherwise redirects to `login`.
+- `resources/views/pages/auth/login.blade.php` already links workers to the kiosk (`data-test="kiosk-link"`); it stays.
+- `App\Http\Middleware\AdminStaffIdleTimeout` docblock says "Workers keep the normal session lifetime"; after this ticket workers have no web session at all.
+- Many existing feature tests sign in as `User::factory()->worker()` to open web pages (e.g. `NavigationTest`, `RouteAuthorizationTest`, `DashboardTest`, `Attendance/ClockScreenTest`, `Attendance/MyAttendanceTest`, `Auth/PasswordChangeTest`, `Auth/IdleTimeoutTest`, `Auth/InactiveSessionTest`, plus the "worker gets 403" cases in Materials, Projects, Users, Devices, MaterialEntries, SystemSettings, AuditLog and pagination tests). These change on purpose with this ticket (see Build).
+
+**Build**
+
+- New permission `app.sign-in` ("Sign in to the web app"):
+  - Add it to `RolesAndPermissionsSeeder::ROLE_PERMISSIONS['admin']` and `['staff']`, **not** `['worker']`.
+  - Note: on every existing database (local, staging, production) `php artisan db:seed --class=RolesAndPermissionsSeeder` must run right after deploying, or nobody can sign in. Clear the permission cache with it (`run()` already calls `forgetCachedPermissions()`).
+- `App\Actions\Fortify\AuthenticateUser`: add a constructor flag `public function __construct(private bool $requireSignInPermission = false) {}`. Order of checks in `__invoke`:
+  1. user not found or wrong password → `null`;
+  2. `$requireSignInPermission` and `! $user->can('app.sign-in')` → `null` (looks exactly like wrong credentials, even for an inactive worker, so the answer never reveals that the password was right);
+  3. inactive → `auth.inactive` (unchanged).
+- `FortifyServiceProvider::configureActions()`: `Fortify::authenticateUsing(new AuthenticateUser(requireSignInPermission: true))`. `KioskService` keeps resolving `AuthenticateUser` from the container with the default `false`, so the kiosk is unchanged.
+- A worker's sign-in attempt counts toward the lockout exactly like a wrong password (automatic, because the callback returns `null`). The lockout is shared with the kiosk, as today.
+- New middleware `App\Http\Middleware\EnsureUserCanSignIn` (copy of `EnsureUserIsActive`), appended to the web group right after `EnsureUserIsActive`: a signed-in user without `app.sign-in` (a worker already signed in, a worker restored by "Remember me", or a user whose role an Admin changed to Worker) is logged out, the session invalidated and the token regenerated; Livewire requests get `abort(419)`; other requests redirect to `login` with **no** error message. Guests and the `/kiosk` page are unaffected.
+- `AdminStaffIdleTimeout`: update the docblock only ("Workers cannot sign in (T-21)."); no logic change.
+- Update existing tests whose behavior this ticket changes on purpose (this is the intended new behavior, not a weakened assertion):
+  - Tests that sign in as a worker only to open a page any user may open (Clock In/Out, My Attendance, Dashboard, change password) switch to `User::factory()->staff()`.
+  - `RouteAuthorizationTest`, `NavigationTest` and other "worker gets 403" cases: a signed-in worker now gets a redirect to `/login` (and is signed out) instead of 403; drop worker from menu-visibility data providers or assert the redirect.
+  - `RolesAndPermissionsTest`: admin and staff lists include `app.sign-in`; worker stays `attendance.clock`, `attendance.view-own`.
+  - Kiosk tests (`KioskTest`, `KioskDutiesTest`) keep using workers and must pass unchanged.
+
+**Acceptance criteria**
+
+- [ ] A worker with the correct username and password on `/login` stays on the sign-in page with "These credentials do not match our records." and is not signed in.
+- [ ] An inactive worker with the correct password sees the same "do not match" message (not "inactive").
+- [ ] 5 sign-in attempts by a worker with the correct password lock that username + IP for 15 minutes, on the sign-in page and the kiosk alike.
+- [ ] The same worker can still verify and Clock In / Clock Out at `/kiosk`.
+- [ ] Admin and Staff sign in as before; an inactive Admin or Staff still sees "Your account is inactive. Please contact the administrator."
+- [ ] A worker who was signed in before the change, or a user whose role is changed to Worker, is signed out on their next page load and lands on `/login`.
+- [ ] After `php artisan db:seed --class=RolesAndPermissionsSeeder`, admin and staff have `app.sign-in` and worker does not.
+
+**Tests**
+
+- Unit: none (no money or hours calculation).
+- Feature `tests/Feature/Auth/WorkerSignInTest.php`:
+  - `testAWorkerWithTheCorrectPasswordIsRejectedAsIncorrectCredentials` — POST `/login` → session error `username` = `auth.failed`, `assertGuest()`.
+  - `testAnInactiveWorkerGetsTheIncorrectCredentialsMessage`.
+  - `testAWorkerSignInAttemptCountsTowardTheLockout` — 5 attempts with the correct password, the 6th gets the `auth.lockout` message.
+  - `testAdminAndStaffCanStillSignIn` (data provider: admin, staff) → redirected to the dashboard, `assertAuthenticatedAs`.
+  - `testAWorkerCanStillClockInAtTheKiosk` — `Livewire::test(Attendance\Kiosk::class)` verify with the worker's credentials, then clock in on an Ongoing project → open attendance exists.
+  - `testASignedInWorkerIsSignedOutOnTheNextRequest` — `actingAs(worker)`, GET `/dashboard` → redirect to `/login`, `assertGuest()`.
+  - `testAUserChangedToWorkerIsSignedOutOnTheNextRequest` — staff signed in, `syncRoles('worker')`, GET `/attendance/mine` → redirect to `/login`.
+  - `testALivewireRequestFromASignedInWorkerGets419`.
+- Feature `RolesAndPermissionsTest` (updated data provider): admin, staff, worker permission sets including `app.sign-in` for admin and staff only.
+- Feature (permission per role, data provider): GET `/dashboard` — admin 200, staff 200, worker redirected to `/login`; guest redirected to `/login`.
+
+**Verify:** run `php artisan db:seed --class=RolesAndPermissionsSeeder`, then `php artisan test`. In the browser: sign in as a worker → "These credentials do not match our records."; open `/kiosk` with the same credentials and Clock In; sign in as staff and admin normally. Check the sign-in page and kiosk at 375 px.
+
+#### Definition of done
+
+- [ ] All acceptance criteria met
+- [ ] All listed tests written and passing; full suite passes with `php artisan test`
+- [ ] Screens work at phone width (375 px) and desktop width
+- [ ] No errors in the browser console or `storage/logs/laravel.log`
+- [ ] Code formatted with `./vendor/bin/pint`
+
+### T-22 – Warehouseman role
+
+**Goal:** an Admin can give a user the new Warehouseman role; a warehouseman signs in, clocks in and out, sees their own attendance, and records material purchases, and nothing else.
+
+**Depends on:** T-21 (adds `app.sign-in`), T-15 (built), T-06 (built)
+
+**Current implementation**
+
+- `database/seeders/RolesAndPermissionsSeeder.php`: `ROLE_PERMISSIONS` has `admin`, `staff`, `worker`; `run()` does `Role::firstOrCreate(...)->syncPermissions(...)` for each key, so a new key creates the role on the next seed.
+- `App\Models\User::ROLES = ['admin', 'staff', 'worker']` drives the role select on `/users/create` and `/users/{user}/edit` (`Users\Create`, `Users\Edit`, validation `Rule::in(User::ROLES)` in `Users\Concerns\UserFormRules`) and the role filter on `/users` (`Users\Index`). `User::roleLabel()` returns `ucfirst()` of the role name ("Warehouseman" without change).
+- `resources/views/livewire/users/index.blade.php` colors role badges with `$roleColors = ['admin' => 'indigo', 'staff' => 'blue', 'worker' => 'amber']` (`<x-status-badge>` tones: green, amber, red, blue, indigo, zinc).
+- `database/factories/UserFactory.php` has `admin()`, `staff()`, `worker()` states via `withRole()`.
+- Menu and routes come from `App\Support\Navigation::items()` with `permission:` middleware; the warehouseman's permissions alone decide what they see:
+  - Dashboard (`attendance.view-own`, personal view; overview needs `dashboard.overview`), Clock In/Out (`attendance.clock`), My Attendance (`attendance.view-own`), Material Entries (`material-entries.create`, plus `material-entries.create` / `.edit` routes).
+- `App\Services\MaterialEntryService::canChange()`: Admin may change any entry; any other user with `material-entries.create` only their own entries created today (Asia/Manila). The project picker (`pickableProjects()`) and material picker in `MaterialEntries\Concerns\MaterialEntryForm` need only `material-entries.create`. The Edit page's History panel is behind `@can('audit.view')`, so it stays hidden.
+- `App\Services\KioskService::verify()` requires `attendance.clock`, so the kiosk works for a warehouseman with no change.
+- `App\Http\Middleware\AdminStaffIdleTimeout` applies the idle sign-out only to `hasAnyRole(['admin', 'staff'])`.
+- T-20 (Roles & Permissions screen, **not built yet**) is planned to be built after this ticket and already includes a Warehouseman column; nothing for it here.
+
+**Build**
+
+- `RolesAndPermissionsSeeder::ROLE_PERMISSIONS['warehouseman'] = ['app.sign-in', 'attendance.clock', 'attendance.view-own', 'material-entries.create']`. No new permissions. (Not given: `materials.manage`, `expenses.view`, `attendance.view-all`, `reports.export` or any Admin permission.)
+- `User::ROLES = ['admin', 'staff', 'worker', 'warehouseman']`.
+- `users/index.blade.php`: add `'warehouseman' => 'green'` to `$roleColors` (desktop row and phone card both use it).
+- `UserFactory::warehouseman()` state → `withRole('warehouseman')`.
+- `AdminStaffIdleTimeout`: `hasAnyRole(['admin', 'staff', 'warehouseman'])`; update its docblock.
+- `MaterialEntryService::canChange()`: docblock only, "Admin may change any entry; Staff and Warehouseman only their own entries made today (Philippine time)." No logic change.
+- Update tests that list every role or every role's permissions (`RolesAndPermissionsTest` data provider and "creates the three roles" test → four roles; `NavigationTest` menu data provider; `RouteAuthorizationTest` data provider gains a warehouseman column).
+
+**Acceptance criteria**
+
+- [ ] After `php artisan db:seed --class=RolesAndPermissionsSeeder`, the `warehouseman` role exists with exactly `app.sign-in`, `attendance.clock`, `attendance.view-own`, `material-entries.create`.
+- [ ] An Admin can pick "Warehouseman" when adding or editing a user; the Users list shows a green "Warehouseman" badge and can be filtered by Warehouseman.
+- [ ] A warehouseman signs in and the sidebar shows only Dashboard, Clock In/Out, My Attendance and Material Entries; the top bar shows the Clock button.
+- [ ] A warehouseman can record a purchase (e.g. hollow blocks, ₱ 30.00 × 100 → subtotal ₱ 3,000.00, markup ₱ 600.00, total ₱ 3,600.00) and edit or archive it the same day; they cannot edit another user's entry or their own entry from a past day.
+- [ ] A warehouseman gets 403 on `/materials`, `/projects`, `/projects/{project}`, `/attendance`, `/users`, `/devices`, `/system-settings` and `/reports`.
+- [ ] A warehouseman can Clock In / Clock Out on `/clock` and at `/kiosk`, and is signed out after the idle minutes in System Settings (30 by default).
+
+**Tests**
+
+- Unit: none new (material cost is already covered by `MaterialCost` tests; the hollow blocks case above reuses it).
+- Feature `RolesAndPermissionsTest`: data provider row for `warehouseman` with exactly the four permissions; the database seeder creates four roles.
+- Feature `tests/Feature/WarehousemanAccessTest.php` (data provider over URLs): warehouseman 200 on `/dashboard`, `/clock`, `/attendance/mine`, `/material-entries`, `/material-entries/create`; 403 on `/materials`, `/projects`, `/attendance`, `/users` (after password confirmation), `/devices`, `/system-settings`, `/reports`.
+- Feature: `RouteAuthorizationTest` data provider extended so every menu URL has an expected status for admin, staff, worker (redirect to login per T-21) and warehouseman.
+- Feature: a warehouseman saves a material entry through `Livewire::test(MaterialEntries\Create::class)` → stored subtotal `3000.00`, markup `600.00`, total `3600.00`, `entered_by` = the warehouseman.
+- Feature: `MaterialEntryService::canChange()` — warehouseman true for own entry created today; false for another user's entry; false for own entry created yesterday (travel the clock).
+- Feature: a warehouseman signs in on `/login` with the correct password and lands on the dashboard (has `app.sign-in`).
+- Feature: Users — Admin creates a user with role `warehouseman` (validation accepts it); the Users list filter `role=warehouseman` shows only that user.
+- Feature: `IdleTimeoutTest` — a warehouseman idle longer than `idle_logout_minutes` is signed out.
+- Feature: the kiosk verifies a warehouseman and clocks them in.
+
+**Verify:** run `php artisan db:seed --class=RolesAndPermissionsSeeder` and `php artisan test`. In the browser as Admin, create a Warehouseman user; sign in as them, check the menu, record a material purchase, edit it, open `/materials` (403), Clock In and Clock Out; check 375 px and desktop widths.
+
+#### Definition of done
 
 - [ ] All acceptance criteria met
 - [ ] All listed tests written and passing; full suite passes with `php artisan test`

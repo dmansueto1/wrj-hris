@@ -15,7 +15,7 @@ class SecurityTest extends TestCase
 
     public function testSecuritySettingsPageCanBeRendered(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $response = $this->actingAs($user)
             ->withSession(['auth.password_confirmed_at' => time()])
@@ -26,7 +26,7 @@ class SecurityTest extends TestCase
 
     public function testSecuritySettingsPageRequiresPasswordConfirmationWhenEnabled(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $response = $this->actingAs($user)
             ->get(route('security.edit'));
@@ -38,7 +38,7 @@ class SecurityTest extends TestCase
     {
         config(['fortify.features' => []]);
 
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user)
             ->withSession(['auth.password_confirmed_at' => time()])
@@ -52,7 +52,7 @@ class SecurityTest extends TestCase
 
     public function testPasswordCanBeUpdated(): void
     {
-        $user = User::factory()->create([
+        $user = User::factory()->staff()->create([
             'password' => Hash::make('password'),
         ]);
 
@@ -70,7 +70,7 @@ class SecurityTest extends TestCase
 
     public function testCorrectPasswordMustBeProvidedToUpdatePassword(): void
     {
-        $user = User::factory()->create([
+        $user = User::factory()->staff()->create([
             'password' => Hash::make('password'),
         ]);
 

@@ -14,11 +14,12 @@ class MaterialsIndexTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function testWorkerGets403OnMaterials(): void
+    public function testAWorkerIsSignedOutOnMaterials(): void
     {
+        // Workers cannot sign in (T-21): the page signs them out.
         $this->actingAs(User::factory()->worker()->create())
             ->get(route('materials.index'))
-            ->assertForbidden();
+            ->assertRedirect(route('login'));
     }
 
     /**

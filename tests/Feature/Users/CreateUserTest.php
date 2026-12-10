@@ -130,16 +130,26 @@ class CreateUserTest extends TestCase
             ->assertSee('jdoe');
     }
 
-    public function testTheNewWorkerLogsInAndIsForcedToChangeThePassword(): void
+    public function testANewStaffUserLogsInAndIsForcedToChangeThePassword(): void
     {
+        // Staff, because workers cannot sign in (T-21).
         $this->actingAs(User::factory()->admin()->create());
-        $this->fillForm()->call('save');
+        $this->fillForm()->set('role', 'staff')->call('save');
         auth()->logout();
 
         $this->post(route('login.store'), ['username' => 'jdoe', 'password' => 'Temp!Passw0rd1'])
             ->assertSessionHasNoErrors();
 
         $this->get(route('clock'))->assertRedirect(route('password.change'));
+    }
+
+    public function testTheAdminCanCreateAWarehouseman(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $this->fillForm()->set('role', 'warehouseman')->call('save')->assertHasNoErrors();
+
+        $this->assertTrue(User::where('employee_no', 'EMP-0500')->sole()->hasRole('warehouseman'));
     }
 
     public function testADuplicateEmployeeNumberShowsAValidationError(): void

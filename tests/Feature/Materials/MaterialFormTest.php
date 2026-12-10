@@ -117,14 +117,16 @@ class MaterialFormTest extends TestCase
             ->assertHasErrors(['code' => 'unique']);
     }
 
-    public function testWorkersGet403OnCreateAndEdit(): void
+    public function testWorkersAreBlockedOnCreateAndEdit(): void
     {
         $material = Material::factory()->create();
-        $this->actingAs(User::factory()->worker()->create());
+        $worker = User::factory()->worker()->create();
+        $this->actingAs($worker);
 
-        $this->get(route('materials.create'))->assertForbidden();
-        $this->get(route('materials.edit', $material))->assertForbidden();
         Livewire::test(Create::class)->assertForbidden();
+        // Workers cannot sign in (T-21): the pages sign them out.
+        $this->get(route('materials.create'))->assertRedirect(route('login'));
+        $this->actingAs($worker)->get(route('materials.edit', $material))->assertRedirect(route('login'));
     }
 
     private function fillCreateForm(): Testable

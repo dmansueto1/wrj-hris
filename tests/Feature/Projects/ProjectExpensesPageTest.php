@@ -44,7 +44,7 @@ class ProjectExpensesPageTest extends TestCase
         return [
             'admin' => ['admin', 200],
             'staff' => ['staff', 200],
-            'worker' => ['worker', 403],
+            'worker' => ['worker', 302],
         ];
     }
 
@@ -56,12 +56,13 @@ class ProjectExpensesPageTest extends TestCase
             ->assertStatus($status);
     }
 
-    public function testWorkerGets403OnTheProjectPage(): void
+    public function testAWorkerIsBlockedOnTheProjectPage(): void
     {
         $this->actingAs(User::factory()->worker()->create());
 
-        $this->get(route('projects.show', $this->project))->assertForbidden();
         Livewire::test(Show::class, ['project' => $this->project])->assertForbidden();
+        // Workers cannot sign in (T-21): the page signs them out.
+        $this->get(route('projects.show', $this->project))->assertRedirect(route('login'));
     }
 
     public function testTheRouteChecksExpensesView(): void

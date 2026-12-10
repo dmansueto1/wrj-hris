@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AdminStaffIdleTimeout;
 use App\Http\Middleware\EnsurePasswordChanged;
+use App\Http\Middleware\EnsureUserCanSignIn;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\UseBuiltAssetsForOtherHosts;
 use Illuminate\Foundation\Application;
@@ -24,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             UseBuiltAssetsForOtherHosts::class,
             EnsureUserIsActive::class,
+            EnsureUserCanSignIn::class,
             AdminStaffIdleTimeout::class,
             EnsurePasswordChanged::class,
         ]);

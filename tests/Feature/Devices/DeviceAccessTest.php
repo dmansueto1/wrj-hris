@@ -174,7 +174,7 @@ class DeviceAccessTest extends TestCase
             ->assertSeeHtml('data-test="kiosk-continue-button"')
             ->assertDontSee('This device needs approval');
 
-        $this->actingAs(User::factory()->worker()->create());
+        $this->actingAs(User::factory()->staff()->create());
         Project::factory()->ongoing()->create();
 
         $this->get(route('clock'))

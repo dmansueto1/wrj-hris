@@ -38,27 +38,29 @@ The goal is accurate, same-day labor and material costs per project, with no man
 
 ## 3. Users and Personas
 
-Three roles use the system; workers need the simplest possible screen, while Admin needs full control.
+Four roles use the system; workers need the simplest possible screen, while Admin needs full control.
 
 | Role | Who | Main needs | Device |
 | --- | --- | --- | --- |
-| Worker | Masons, carpenters, laborers, helpers on site | Clock in/out quickly, pick the right project, see own hours | Own phone browser or a shared site tablet |
+| Worker | Masons, carpenters, laborers, helpers on site | Clock in/out quickly, pick the right project | The shared site kiosk (`/kiosk`) on a site tablet or their own phone browser; workers cannot sign in to the web app (T-21) |
+| Warehouseman | Warehouse and stockroom staff | Clock in/out, see own attendance, record material purchases | Computer, tablet or phone browser |
 | Staff | Office clerks, site timekeepers, purchasers | Clock in/out, record material purchases, view project expenses | Computer or tablet browser |
 | Admin | Owner, HR, project manager | Manage masterfiles and rates, correct attendance, view all reports | Computer browser |
 
 **Permissions**
 
-| Permission | Admin | Staff | Worker |
-| --- | --- | --- | --- |
-| Clock in / out (select project) | Yes | Yes | Yes |
-| View own attendance | Yes | Yes | Yes |
-| View all attendance | Yes | Read-only | No |
-| Correct attendance (with reason) | Yes | No | No |
-| Manage Users and hourly rates | Yes | No | No |
-| Manage Projects | Yes | No | No |
-| Manage Materials | Yes | Yes | No |
-| Record material purchases | Yes | Yes | No |
-| View running expenses and reports | Yes | Yes | No |
+| Permission | Admin | Staff | Warehouseman | Worker |
+| --- | --- | --- | --- | --- |
+| Sign in to the web app | Yes | Yes | Yes | No (kiosk only) |
+| Clock in / out (select project) | Yes | Yes | Yes | Yes (at the kiosk) |
+| View own attendance | Yes | Yes | Yes | No (cannot sign in) |
+| View all attendance | Yes | Read-only | No | No |
+| Correct attendance (with reason) | Yes | No | No | No |
+| Manage Users and hourly rates | Yes | No | No | No |
+| Manage Projects | Yes | No | No | No |
+| Manage Materials | Yes | Yes | No | No |
+| Record material purchases | Yes | Yes | Yes | No |
+| View running expenses and reports | Yes | Yes | No | No |
 
 ## 4. Scope
 
@@ -86,7 +88,8 @@ Phase 1 is a responsive web system only, used through a browser; it requires an 
 - Passwords must be at least 8 characters with upper and lower case letters, a number and a symbol.
 - After 5 failed attempts the account is locked for 15 minutes.
 - Inactive users cannot log in.
-- Users are logged out after 30 minutes of inactivity (Admin and Staff).
+- Workers cannot log in to the web app (T-21): a worker's correct username and password on the login page get the same "incorrect credentials" answer as a wrong password, and the attempt counts toward the lockout. Workers clock in and out at the shared kiosk with the same username and password. A worker who is already logged in, or a user whose role is changed to Worker, is logged out on the next page load.
+- Users are logged out after 30 minutes of inactivity (Admin, Staff and Warehouseman).
 
 **US-02 – As any user, I want to reset my password if I forget it.**
 
@@ -112,9 +115,9 @@ Phase 1 is a responsive web system only, used through a browser; it requires an 
 - Each clock-in/clock-out pair is saved as a separate session.
 - Each session can be on a different project.
 - The time between sessions (e.g. lunch) is not counted.
-- My home screen shows today's sessions and total hours.
+- My home screen shows today's sessions and total hours (users who can log in); workers confirm each clock in/out on the kiosk's live list of today's attendance.
 
-**US-13 – As a worker, I want to see my attendance history.**
+**US-13 – As a user who can log in (Admin, Staff, Warehouseman), I want to see my attendance history.**
 
 - I can filter by date range and see sessions, projects and total hours per day.
 
@@ -142,7 +145,7 @@ Phase 1 is a responsive web system only, used through a browser; it requires an 
 
 ### 5.4 Materials and Expenses
 
-**US-30 – As Staff, I want to record a material purchase for a project.**
+**US-30 – As Staff or a Warehouseman, I want to record a material purchase for a project.**
 
 - I enter the date, project, material, quantity and unit price (pre-filled from the default price).
 - The system shows subtotal, 20% markup and total cost before I save.
@@ -160,8 +163,10 @@ Phase 1 is a responsive web system only, used through a browser; it requires an 
 
 ## 6. Clock In/Out Flow
 
+Workers start at the kiosk (enter username and password, never logged in); everyone else logs in.
+
 ```text
-Log in → Open session?
+Log in (or verify at the kiosk) → Open session?
            ├─ yes → show Clock Out button ─────────────┐
            └─ no  → Select project (Ongoing only)      │
                      → Clock in (saves time + rate)    │
@@ -239,8 +244,8 @@ Security in Phase 1 relies on strong passwords, lockout and strict roles; two-fa
 | Password policy | Minimum 8 characters, mixed case, number, symbol; rejects known breached passwords |
 | Password storage | Hashed with bcrypt or argon2id; never stored in plain text |
 | Brute-force protection | 5 failed attempts → 15-minute lockout per account and IP |
-| Sessions | HTTPS only, secure HttpOnly cookies, 30-minute idle timeout for Admin and Staff |
-| Authorization | Every page and action checked against the user's role |
+| Sessions | HTTPS only, secure HttpOnly cookies, 30-minute idle timeout for Admin, Staff and Warehouseman |
+| Authorization | Every page and action checked against the user's role; workers cannot log in and use the kiosk only |
 | Web security | CSRF protection, output escaping, parameterized queries (Laravel defaults) |
 | Audit | Attendance corrections, rate changes and material entries are logged with user and time |
 | Performance | Clock in/out completes in under 2 seconds; reports for one month load in under 5 seconds |
@@ -271,7 +276,7 @@ The system is a single Laravel web application on MySQL; no separate mobile app 
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |
-| users | Workers, staff, admins | employee_no, first_name, last_name, username, role, hourly_rate, status |
+| users | Workers, warehousemen, staff, admins | employee_no, first_name, last_name, username, role, hourly_rate, status |
 | user_rate_histories | Rate changes over time | user_id, hourly_rate, effective_from |
 | projects | Project masterfile | code, name, location, budget, status |
 | materials | Material masterfile | code, name, unit, default_price |
@@ -328,14 +333,14 @@ These cases are for Flexible users (no shift). For users with a shift, the count
 
 ### 10.4 Required feature tests
 
-- **Login:** valid login by username; login by email or employee number rejected; wrong password rejected; lockout after 5 failed attempts; inactive user blocked; registration page does not exist.
+- **Login:** valid login by username; login by email or employee number rejected; wrong password rejected; lockout after 5 failed attempts; inactive user blocked; a worker with the correct password rejected as incorrect credentials while still able to clock in at the kiosk; registration page does not exist.
 - **Clock in:** only Ongoing projects are listed; the hourly rate is saved at clock-in; a second clock-in while a session is open is rejected.
 - **Clock out:** hours and labor cost are saved; the project's running expenses increase by exactly that amount.
 - **Multiple sessions:** morning on Project A and afternoon on Project B produce two sessions charged to the right projects; the lunch gap is not counted.
 - **Rate change:** a new hourly rate applies only to sessions clocked in after the change.
 - **Corrections:** only Admin can correct; a reason is required; labor is recomputed; the change is in the audit log.
 - **Flagging:** sessions open over 12 hours are flagged by the scheduled job.
-- **Materials:** a saved entry stores subtotal, markup and total; Workers cannot create entries.
+- **Materials:** a saved entry stores subtotal, markup and total; Staff and Warehousemen can create entries; Workers cannot.
 - **Running expenses:** labor (closed sessions only) + materials equals the total shown on the project page.
 - **Reports:** Excel and PDF exports download and contain the filtered rows.
 - **Authorization:** every row of the permissions table is tested for each role.

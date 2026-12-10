@@ -30,6 +30,7 @@ class RolesAndPermissionsTest extends TestCase
     {
         return [
             'admin' => ['admin', [
+                'app.sign-in',
                 'attendance.clock',
                 'attendance.view-own',
                 'attendance.view-all',
@@ -46,6 +47,7 @@ class RolesAndPermissionsTest extends TestCase
                 'audit.view',
             ]],
             'staff' => ['staff', [
+                'app.sign-in',
                 'attendance.clock',
                 'attendance.view-own',
                 'attendance.view-all',
@@ -57,6 +59,12 @@ class RolesAndPermissionsTest extends TestCase
             'worker' => ['worker', [
                 'attendance.clock',
                 'attendance.view-own',
+            ]],
+            'warehouseman' => ['warehouseman', [
+                'app.sign-in',
+                'attendance.clock',
+                'attendance.view-own',
+                'material-entries.create',
             ]],
         ];
     }
@@ -76,17 +84,19 @@ class RolesAndPermissionsTest extends TestCase
     {
         $this->seed(RolesAndPermissionsSeeder::class);
 
-        $this->assertSame(3, Role::count());
-        // PRD section 3's 10 permissions plus devices.manage (T-11.1), settings.manage (T-14.1), dashboard.overview (T-15.1) and audit.view (T-17), Admin only.
-        $this->assertSame(14, Permission::count());
-        $this->assertSame(23, DB::table('role_has_permissions')->count());
+        $this->assertSame(4, Role::count());
+        // PRD section 3's 10 permissions plus devices.manage (T-11.1), settings.manage (T-14.1), dashboard.overview (T-15.1) and audit.view (T-17), Admin only,
+        // and app.sign-in (T-21) for Admin and Staff.
+        $this->assertSame(15, Permission::count());
+        // Warehouseman (T-22): app.sign-in, attendance.clock, attendance.view-own, material-entries.create.
+        $this->assertSame(29, DB::table('role_has_permissions')->count());
     }
 
-    public function testDatabaseSeederCreatesTheThreeRoles(): void
+    public function testDatabaseSeederCreatesTheFourRoles(): void
     {
         $this->seed();
 
-        $this->assertSame(['admin', 'staff', 'worker'], Role::pluck('name')->sort()->values()->all());
+        $this->assertSame(['admin', 'staff', 'warehouseman', 'worker'], Role::pluck('name')->sort()->values()->all());
     }
 
     /**
@@ -97,7 +107,8 @@ class RolesAndPermissionsTest extends TestCase
         return [
             'admin' => ['admin', 200],
             'staff' => ['staff', 403],
-            'worker' => ['worker', 403],
+            // Workers cannot sign in (T-21): they are signed out (302) before the permission check.
+            'worker' => ['worker', 302],
         ];
     }
 

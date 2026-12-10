@@ -67,6 +67,11 @@ class UserFactory extends Factory
         return $this->withRole('worker');
     }
 
+    public function warehouseman(): static
+    {
+        return $this->withRole('warehouseman');
+    }
+
     /**
      * One shift a day, Monday to Saturday, Sunday as rest day (T-11.2).
      */

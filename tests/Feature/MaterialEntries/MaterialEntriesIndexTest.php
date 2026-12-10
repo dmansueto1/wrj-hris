@@ -15,12 +15,13 @@ class MaterialEntriesIndexTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function testAWorkerGets403(): void
+    public function testAWorkerIsBlockedFromMaterialEntries(): void
     {
         $this->actingAs(User::factory()->worker()->create());
 
-        $this->get('/material-entries')->assertForbidden();
         Livewire::test(Index::class)->assertForbidden();
+        // Workers cannot sign in (T-21): the page signs them out.
+        $this->get('/material-entries')->assertRedirect(route('login'));
     }
 
     public function testStaffAndAdminSeeTheList(): void

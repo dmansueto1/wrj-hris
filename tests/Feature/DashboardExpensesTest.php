@@ -139,11 +139,12 @@ class DashboardExpensesTest extends TestCase
      */
     public static function personalRoles(): array
     {
-        return ['staff' => ['staff'], 'worker' => ['worker']];
+        // Workers cannot sign in (T-21).
+        return ['staff' => ['staff']];
     }
 
     #[DataProvider('personalRoles')]
-    public function testStaffAndWorkersDoNotSeeTheExpenseCards(string $role): void
+    public function testStaffDoNotSeeTheExpenseCards(string $role): void
     {
         $this->expenseData();
         $this->actingAs(User::factory()->{$role}()->create());

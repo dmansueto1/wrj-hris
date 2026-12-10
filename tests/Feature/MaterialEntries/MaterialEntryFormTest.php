@@ -185,8 +185,9 @@ class MaterialEntryFormTest extends TestCase
     {
         $this->actingAs(User::factory()->worker()->create());
 
-        $this->get(route('material-entries.create'))->assertForbidden();
         Livewire::test(Create::class)->assertForbidden();
+        // Workers cannot sign in (T-21): the page signs them out.
+        $this->get(route('material-entries.create'))->assertRedirect(route('login'));
         $this->assertSame(0, ProjectMaterialEntry::count());
     }
 

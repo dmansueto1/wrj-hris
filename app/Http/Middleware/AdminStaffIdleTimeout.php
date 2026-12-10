@@ -15,15 +15,15 @@ class AdminStaffIdleTimeout
     public const SESSION_KEY = 'auth.last_activity_at';
 
     /**
-     * Log out admin and staff after the idle minutes in System Settings (30 by default, PRD
-     * section 8) without a request.
-     * Workers keep the normal session lifetime.
+     * Log out admin, staff and warehouseman (T-22) after the idle minutes in System Settings
+     * (30 by default, PRD section 8) without a request.
+     * Workers cannot sign in (T-21).
      */
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
 
-        if (! $user instanceof User || ! $user->hasAnyRole(['admin', 'staff'])) {
+        if (! $user instanceof User || ! $user->hasAnyRole(['admin', 'staff', 'warehouseman'])) {
             return $next($request);
         }
 

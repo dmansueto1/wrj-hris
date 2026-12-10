@@ -266,22 +266,24 @@ class LateTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string}>
+     * Workers cannot sign in (T-21), so the page signs them out (302).
+     *
+     * @return array<string, array{string, int}>
      */
     public static function nonAdmins(): array
     {
-        return ['staff' => ['staff'], 'worker' => ['worker']];
+        return ['staff' => ['staff', 403], 'worker' => ['worker', 302]];
     }
 
     #[DataProvider('nonAdmins')]
-    public function testOnlyTheAdminCanChangeTheGracePeriod(string $role): void
+    public function testOnlyTheAdminCanChangeTheGracePeriod(string $role, int $status): void
     {
         $user = User::factory()->{$role}()->create();
 
         $this->actingAs($user)
             ->withSession(['auth.password_confirmed_at' => time()])
             ->get(route('system-settings.index'))
-            ->assertForbidden();
+            ->assertStatus($status);
 
         $this->expectException(AuthorizationException::class);
         app(SystemSettingsService::class)->update(['attendance_late_grace_minutes' => '5'], $user);
@@ -295,7 +297,9 @@ class LateTest extends TestCase
         $this->actingAs(User::factory()->staff()->create());
         Livewire::withQueryParams(['date' => '2026-10-21'])->test(Index::class)->assertSee('0.42 h');
 
-        $this->actingAs($worker)->get(route('attendance.index'))->assertForbidden();
-        $this->actingAs($worker)->get(route('attendance.mine'))->assertOk()->assertSee('Late');
+        // Workers cannot sign in (T-21), so check their own page at the component level.
+        $this->actingAs($worker);
+        Livewire::test(Index::class)->assertForbidden();
+        Livewire::test(Mine::class)->assertOk()->assertSee('Late');
     }
 }

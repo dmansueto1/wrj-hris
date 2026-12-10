@@ -18,19 +18,20 @@ class UsersIndexTest extends TestCase
      */
     public static function nonAdminRoles(): array
     {
+        // Workers cannot sign in (T-21): they are signed out (302).
         return [
-            'staff' => ['staff'],
-            'worker' => ['worker'],
+            'staff' => ['staff', 403],
+            'worker' => ['worker', 302],
         ];
     }
 
     #[DataProvider('nonAdminRoles')]
-    public function testStaffAndWorkersGet403OnUsers(string $role): void
+    public function testStaffAndWorkersCannotOpenUsers(string $role, int $status): void
     {
         $this->actingAs(User::factory()->{$role}()->create())
             ->withSession(['auth.password_confirmed_at' => time()])
             ->get(route('users.index'))
-            ->assertForbidden();
+            ->assertStatus($status);
     }
 
     public function testAdminMustConfirmTheirPasswordFirst(): void
@@ -97,6 +98,22 @@ class UsersIndexTest extends TestCase
             ->set('status', User::STATUS_INACTIVE)
             ->assertSee('EMP-0200')
             ->assertDontSee('EMP-0100');
+    }
+
+    public function testFilterByWarehousemanShowsAGreenBadge(): void
+    {
+        $this->actingAs(User::factory()->admin()->create(['employee_no' => 'ADM-0001']));
+        User::factory()->warehouseman()->create(['employee_no' => 'WHS-0100']);
+        User::factory()->worker()->create(['employee_no' => 'EMP-0100']);
+
+        $component = Livewire::test(Index::class)
+            ->set('role', 'warehouseman')
+            ->assertSee('WHS-0100')
+            ->assertDontSee('EMP-0100')
+            ->assertDontSee('ADM-0001');
+
+        // The role badge itself is green (success tone), not just any badge on the row.
+        $this->assertMatchesRegularExpression('/bg-success-soft text-success">\s*(?:<!--.*?-->\s*)*Warehouseman\s*</', $component->html());
     }
 
     public function testArchivedUsersAreNotListed(): void

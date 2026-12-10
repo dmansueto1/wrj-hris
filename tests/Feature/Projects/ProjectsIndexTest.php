@@ -13,11 +13,12 @@ class ProjectsIndexTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function testWorkerGets403OnProjects(): void
+    public function testAWorkerIsSignedOutOnProjects(): void
     {
+        // Workers cannot sign in (T-21): the page signs them out.
         $this->actingAs(User::factory()->worker()->create())
             ->get(route('projects.index'))
-            ->assertForbidden();
+            ->assertRedirect(route('login'));
     }
 
     public function testAdminSeesTheListWithCreateEditAndArchive(): void
@@ -127,7 +128,7 @@ class ProjectsIndexTest extends TestCase
 
         $this->actingAs(User::factory()->worker()->create())
             ->get(route('projects.show', $project))
-            ->assertForbidden();
+            ->assertRedirect(route('login'));
     }
 
     public function testTheListCanSwitchBetweenCardsAndTable(): void
