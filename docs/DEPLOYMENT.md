@@ -319,7 +319,15 @@ sudo apt install -y supervisor certbot python3-certbot-nginx rclone
    cd /var/www/wrj-hris
    ```
 
-3. Create the `.env` file:
+3. Install the PHP packages. This creates the `vendor/` folder, which every `php artisan` command needs, so it must come first:
+
+   ```bash
+   composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+   ```
+
+   If it says your PHP version does not satisfy `^8.4.28`, go back to Step 3 and upgrade PHP.
+
+4. Create the `.env` file:
 
    ```bash
    cp .env.example .env
@@ -334,10 +342,9 @@ sudo apt install -y supervisor certbot python3-certbot-nginx rclone
    grep APP_KEY .env          # save this value in the password manager
    ```
 
-4. Install, build and create the tables:
+   Build the CSS and JavaScript, and create the tables:
 
    ```bash
-   composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
    npm ci
    npm run build
    php artisan migrate --force
@@ -557,6 +564,73 @@ From then on: **merge into `main` → tests run → if they pass, the server dep
 - [ ] Backups are in Backblaze and a restore worked
 - [ ] UptimeRobot and DigitalOcean alerts arrive
 - [ ] All passwords and keys are in the password manager: `deploy` sudo password, `DB_PASSWORD`, `APP_KEY`, admin password, Brevo SMTP key, Backblaze keys, SSH key passphrase
+
+---
+
+## Viewing the database from your Mac
+
+Use a database app on your Mac that connects **through SSH**. MySQL's port 3306 stays closed to the internet; the app logs in to the server with your SSH key (like `ssh wrj-hris`) and talks to MySQL from there. Do **not** open port 3306 or install phpMyAdmin on the server.
+
+### 1. Create a read-only database user (once, on the server)
+
+For browsing and checking data, use a user that can only read, so a wrong click cannot change or delete production records. Generate a password first (20+ characters, letters, numbers and `-` or `_`):
+
+```bash
+sudo mysql
+```
+
+```sql
+CREATE USER 'wrj_readonly'@'localhost' IDENTIFIED BY '<READONLY_PASSWORD>';
+GRANT SELECT, SHOW VIEW ON wrj_hris.* TO 'wrj_readonly'@'localhost';
+FLUSH PRIVILEGES;
+EXIT;
+```
+
+Save the password in the password manager. Use the full `wrj_hris` user only when you really need to change data, and take a backup first (`~/backup-db.sh`).
+
+### 2. Install a database app on your Mac
+
+Either of these works (both free):
+
+- **TablePlus** (tableplus.com): free version allows 2 open tabs, enough for this.
+- **Sequel Ace** (Mac App Store): free and open source, MySQL only.
+
+### 3. Create the connection
+
+**TablePlus:** **Create a new connection** → **MySQL** → **Create**, then click **Over SSH**:
+
+| Field | Value |
+| --- | --- |
+| Name | `WRJ HRIS – Production (read-only)` |
+| Color / Tag | red / **production** (so you always know it is live data) |
+| Host / Port | `127.0.0.1` / `3306` |
+| User | `wrj_readonly` |
+| Password | the read-only password |
+| Database | `wrj_hris` |
+| Server (SSH) / Port | `<SERVER_IP>` / `22` |
+| User (SSH) | `deploy` |
+| Use SSH key | `~/.ssh/wrj_hris_ed25519` (in the file picker, press `Cmd + Shift + .` to show the hidden `.ssh` folder) |
+
+Click **Test** (all green), then **Connect**. If asked, enter the SSH key's passphrase.
+
+**Sequel Ace:** new connection → **SSH** tab:
+
+| Field | Value |
+| --- | --- |
+| MySQL Host | `127.0.0.1` |
+| Username / Password | `wrj_readonly` / the read-only password |
+| Database / Port | `wrj_hris` / `3306` |
+| SSH Host | `<SERVER_IP>` |
+| SSH User | `deploy` |
+| SSH Key | `~/.ssh/wrj_hris_ed25519` (allow Sequel Ace to access the folder when macOS asks) |
+
+Click **Test connection**, then **Connect**.
+
+### Rules for production data
+
+- The database holds personal data (names, hourly rates, attendance, clock-in photos). Under the Data Privacy Act, only open it for a work reason, and never export it to personal devices or share screenshots.
+- Correct attendance through the app (Admin → corrections), not by editing tables: the app recomputes labor cost and writes the audit log; a direct edit does neither.
+- If you must change data directly, connect as `wrj_hris`, run `~/backup-db.sh` first, and note what you changed and why.
 
 ---
 
