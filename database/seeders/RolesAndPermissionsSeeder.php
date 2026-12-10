@@ -47,6 +47,13 @@ class RolesAndPermissionsSeeder extends Seeder
             'attendance.clock',
             'attendance.view-own',
         ],
+        // T-22: signs in, clocks in and out, sees own attendance and records material purchases.
+        'warehouseman' => [
+            'app.sign-in',
+            'attendance.clock',
+            'attendance.view-own',
+            'material-entries.create',
+        ],
     ];
 
     /**

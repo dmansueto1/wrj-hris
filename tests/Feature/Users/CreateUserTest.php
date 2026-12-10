@@ -143,6 +143,15 @@ class CreateUserTest extends TestCase
         $this->get(route('clock'))->assertRedirect(route('password.change'));
     }
 
+    public function testTheAdminCanCreateAWarehouseman(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $this->fillForm()->set('role', 'warehouseman')->call('save')->assertHasNoErrors();
+
+        $this->assertTrue(User::where('employee_no', 'EMP-0500')->sole()->hasRole('warehouseman'));
+    }
+
     public function testADuplicateEmployeeNumberShowsAValidationError(): void
     {
         $this->actingAs(User::factory()->admin()->create());

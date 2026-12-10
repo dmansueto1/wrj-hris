@@ -52,7 +52,7 @@ class User extends Authenticatable
 
     public const STATUS_INACTIVE = 'inactive';
 
-    public const ROLES = ['admin', 'staff', 'worker'];
+    public const ROLES = ['admin', 'staff', 'worker', 'warehouseman'];
 
     /** Shift types (T-11.2). Flexible: hours count exactly as clocked. */
     public const SHIFT_ONE = 'one';

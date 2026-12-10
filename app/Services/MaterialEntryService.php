@@ -53,7 +53,7 @@ class MaterialEntryService
     }
 
     /**
-     * Admin may change any entry; Staff only their own entries made today (Philippine time).
+     * Admin may change any entry; Staff and Warehouseman only their own entries made today (Philippine time).
      */
     public function canChange(User $user, ProjectMaterialEntry $entry): bool
     {

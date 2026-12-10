@@ -51,7 +51,7 @@
     </div>
 
     @php
-        $roleColors = ['admin' => 'indigo', 'staff' => 'blue', 'worker' => 'amber'];
+        $roleColors = ['admin' => 'indigo', 'staff' => 'blue', 'worker' => 'amber', 'warehouseman' => 'green'];
     @endphp
 
     <x-data-card>

@@ -19,11 +19,12 @@ class IdleTimeoutTest extends TestCase
         return [
             'admin' => ['admin'],
             'staff' => ['staff'],
+            'warehouseman' => ['warehouseman'],
         ];
     }
 
     #[DataProvider('officeRoles')]
-    public function testAdminAndStaffAreLoggedOutAfterThirtyOneMinutesIdle(string $role): void
+    public function testAdminStaffAndWarehousemanAreLoggedOutAfterThirtyOneMinutesIdle(string $role): void
     {
         $user = User::factory()->{$role}()->create();
 

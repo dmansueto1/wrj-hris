@@ -100,6 +100,22 @@ class UsersIndexTest extends TestCase
             ->assertDontSee('EMP-0100');
     }
 
+    public function testFilterByWarehousemanShowsAGreenBadge(): void
+    {
+        $this->actingAs(User::factory()->admin()->create(['employee_no' => 'ADM-0001']));
+        User::factory()->warehouseman()->create(['employee_no' => 'WHS-0100']);
+        User::factory()->worker()->create(['employee_no' => 'EMP-0100']);
+
+        $component = Livewire::test(Index::class)
+            ->set('role', 'warehouseman')
+            ->assertSee('WHS-0100')
+            ->assertDontSee('EMP-0100')
+            ->assertDontSee('ADM-0001');
+
+        // The role badge itself is green (success tone), not just any badge on the row.
+        $this->assertMatchesRegularExpression('/bg-success-soft text-success">\s*(?:<!--.*?-->\s*)*Warehouseman\s*</', $component->html());
+    }
+
     public function testArchivedUsersAreNotListed(): void
     {
         $this->actingAs(User::factory()->admin()->create());
