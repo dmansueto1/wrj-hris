@@ -12,24 +12,25 @@ class RouteAuthorizationTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * Expected status per page for admin, staff and worker (PRD section 3).
+     * Expected status per page for admin, staff and worker (PRD section 3). Workers cannot sign in
+     * (T-21): a signed-in worker is signed out and sent to the login page (302) on every page.
      *
      * @return array<string, array{string, int, int, int}>
      */
     public static function pages(): array
     {
         return [
-            'Dashboard' => ['/dashboard', 200, 200, 200],
-            'Clock In/Out' => ['/clock', 200, 200, 200],
-            'My Attendance' => ['/attendance/mine', 200, 200, 200],
-            'All Attendance' => ['/attendance', 200, 200, 403],
-            'Projects' => ['/projects', 200, 200, 403],
-            'Material Entries' => ['/material-entries', 200, 200, 403],
-            'Materials' => ['/materials', 200, 200, 403],
-            'Users' => ['/users', 200, 403, 403],
-            'Devices' => ['/devices', 200, 403, 403],
-            'System Settings' => ['/system-settings', 200, 403, 403],
-            'Reports' => ['/reports', 200, 200, 403],
+            'Dashboard' => ['/dashboard', 200, 200, 302],
+            'Clock In/Out' => ['/clock', 200, 200, 302],
+            'My Attendance' => ['/attendance/mine', 200, 200, 302],
+            'All Attendance' => ['/attendance', 200, 200, 302],
+            'Projects' => ['/projects', 200, 200, 302],
+            'Material Entries' => ['/material-entries', 200, 200, 302],
+            'Materials' => ['/materials', 200, 200, 302],
+            'Users' => ['/users', 200, 403, 302],
+            'Devices' => ['/devices', 200, 403, 302],
+            'System Settings' => ['/system-settings', 200, 403, 302],
+            'Reports' => ['/reports', 200, 200, 302],
         ];
     }
 
@@ -42,12 +43,17 @@ class RouteAuthorizationTest extends TestCase
                 ->withSession(['auth.password_confirmed_at' => time()])
                 ->get($url)
                 ->assertStatus($status);
+
+            if ($status === 302) {
+                $this->assertGuest();
+            }
         }
     }
 
-    public function testAWorkerTypingTheUsersUrlGets403AndAdminGets200(): void
+    public function testAStaffTypingTheUsersUrlGets403AWorkerIsSignedOutAndAdminGets200(): void
     {
-        $this->actingAs(User::factory()->worker()->create())->get('/users')->assertForbidden();
+        $this->actingAs(User::factory()->staff()->create())->get('/users')->assertForbidden();
+        $this->actingAs(User::factory()->worker()->create())->get('/users')->assertRedirect(route('login'));
         $this->actingAs(User::factory()->admin()->create())
             ->withSession(['auth.password_confirmed_at' => time()])
             ->get('/users')

@@ -134,15 +134,13 @@ class SettingsEffectsTest extends TestCase
             $this->assertGuest();
         }
 
-        $this->actingAs(User::factory()->worker()->create())->get(route('clock'))->assertOk();
-        $this->travel(11)->minutes();
-        $this->get(route('clock'))->assertOk();
+        // Workers cannot sign in at all (T-21), so there is no worker session to time out.
     }
 
     public function testTheLockoutSettingsChangeTheAttemptsAndTheMinutes(): void
     {
         $this->change(['login_max_attempts' => '3', 'login_lockout_minutes' => '10']);
-        $user = User::factory()->worker()->create();
+        $user = User::factory()->staff()->create();
 
         for ($i = 0; $i < 2; $i++) {
             $this->post(route('login.store'), ['username' => $user->username, 'password' => 'wrong-password']);

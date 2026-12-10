@@ -61,7 +61,7 @@ class AttendancePhotoTest extends TestCase
 
     public function testTheCameraStepShowsOnlyWhenAPhotoIsRequired(): void
     {
-        $worker = User::factory()->worker()->create();
+        $worker = User::factory()->staff()->create();
         $this->actingAs($worker);
         Project::factory()->ongoing()->create();
 
@@ -77,7 +77,7 @@ class AttendancePhotoTest extends TestCase
 
     public function testTheCameraIsInAModalThatOnlyTheCloseButtonCanClose(): void
     {
-        $this->actingAs(User::factory()->worker()->create());
+        $this->actingAs(User::factory()->staff()->create());
         Project::factory()->ongoing()->create();
 
         $html = $this->get(route('clock'))->assertOk()->getContent();
@@ -95,7 +95,7 @@ class AttendancePhotoTest extends TestCase
 
     public function testANoteBeforeTheButtonSaysTheCameraIsNext(): void
     {
-        $worker = User::factory()->worker()->create();
+        $worker = User::factory()->staff()->create();
         $this->actingAs($worker);
         Project::factory()->ongoing()->create();
 
@@ -274,7 +274,7 @@ class AttendancePhotoTest extends TestCase
         return [
             'admin' => ['admin', 200],
             'staff' => ['staff', 200],
-            'worker' => ['worker', 403],
+            'worker' => ['worker', 302],
         ];
     }
 

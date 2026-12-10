@@ -43,11 +43,7 @@ class NavigationTest extends TestCase
                 'materials.index',
                 'reports.index',
             ]],
-            'worker sees only Dashboard, Clock and My Attendance' => ['worker', [
-                'dashboard',
-                'clock',
-                'attendance.mine',
-            ]],
+            // Workers cannot sign in (T-21); their menu items are checked in testAWorkerOnlySeesTheDashboardAndTheTimeSection.
         ];
     }
 
@@ -73,7 +69,7 @@ class NavigationTest extends TestCase
      */
     public static function roles(): array
     {
-        return ['admin' => ['admin'], 'staff' => ['staff'], 'worker' => ['worker']];
+        return ['admin' => ['admin'], 'staff' => ['staff']];
     }
 
     #[DataProvider('roles')]
@@ -158,7 +154,7 @@ class NavigationTest extends TestCase
 
     public function testTheTopBarHasTheClockButtonForUsersWhoCanClockIn(): void
     {
-        $this->actingAs(User::factory()->worker()->create());
+        $this->actingAs(User::factory()->staff()->create());
 
         $this->get(route('attendance.mine'))->assertSeeHtml('data-test="topbar-clock-button"');
     }

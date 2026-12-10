@@ -41,7 +41,8 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureActions(): void
     {
-        Fortify::authenticateUsing(new AuthenticateUser);
+        // T-21: only users with `app.sign-in` may sign in; the kiosk resolves AuthenticateUser without this check.
+        Fortify::authenticateUsing(new AuthenticateUser(requireSignInPermission: true));
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
     }
 

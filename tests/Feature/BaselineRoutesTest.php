@@ -22,7 +22,7 @@ class BaselineRoutesTest extends TestCase
 
     public function testSignedInUsersVisitingTheHomePageAreRedirectedToTheDashboard(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->staff()->create());
 
         $this->get('/')->assertRedirect('/dashboard');
     }

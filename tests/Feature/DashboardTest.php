@@ -33,11 +33,12 @@ class DashboardTest extends TestCase
      */
     public static function roles(): array
     {
-        return ['admin' => ['admin'], 'staff' => ['staff'], 'worker' => ['worker']];
+        // Workers cannot sign in (T-21); see Auth\WorkerSignInTest.
+        return ['admin' => ['admin'], 'staff' => ['staff']];
     }
 
     #[DataProvider('roles')]
-    public function testEveryRoleCanOpenTheDashboard(string $role): void
+    public function testEveryRoleThatCanSignInCanOpenTheDashboard(string $role): void
     {
         $this->actingAs(User::factory()->{$role}()->create())
             ->get(route('dashboard'))
@@ -52,9 +53,9 @@ class DashboardTest extends TestCase
 
     public function testLoggingInAndTheHomePageLandOnTheDashboard(): void
     {
-        $worker = User::factory()->worker()->create();
+        $staff = User::factory()->staff()->create();
 
-        $this->post(route('login.store'), ['username' => $worker->username, 'password' => 'password'])
+        $this->post(route('login.store'), ['username' => $staff->username, 'password' => 'password'])
             ->assertRedirect('/dashboard');
 
         $this->get('/')->assertRedirect(route('dashboard'));

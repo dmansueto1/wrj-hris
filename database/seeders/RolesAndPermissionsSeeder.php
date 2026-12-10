@@ -10,12 +10,14 @@ use Spatie\Permission\PermissionRegistrar;
 class RolesAndPermissionsSeeder extends Seeder
 {
     /**
-     * Permissions granted to each role (PRD section 3).
+     * Permissions granted to each role (PRD section 3). `app.sign-in` (T-21) lets a user sign in
+     * to the web app; workers do not have it and clock in at the kiosk only.
      *
      * @var array<string, list<string>>
      */
     public const ROLE_PERMISSIONS = [
         'admin' => [
+            'app.sign-in',
             'attendance.clock',
             'attendance.view-own',
             'attendance.view-all',
@@ -32,6 +34,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'audit.view',
         ],
         'staff' => [
+            'app.sign-in',
             'attendance.clock',
             'attendance.view-own',
             'attendance.view-all',

@@ -12,7 +12,7 @@ class PasswordConfirmationTest extends TestCase
 
     public function testConfirmPasswordScreenCanBeRendered(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $response = $this->actingAs($user)->get(route('password.confirm'));
 

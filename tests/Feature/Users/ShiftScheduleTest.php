@@ -251,7 +251,7 @@ class ShiftScheduleTest extends TestCase
      */
     public static function roles(): array
     {
-        return ['admin' => ['admin', 200], 'staff' => ['staff', 403], 'worker' => ['worker', 403]];
+        return ['admin' => ['admin', 200], 'staff' => ['staff', 403], 'worker' => ['worker', 302]];
     }
 
     #[DataProvider('roles')]

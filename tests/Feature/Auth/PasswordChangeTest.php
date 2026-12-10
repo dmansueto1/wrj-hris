@@ -16,7 +16,7 @@ class PasswordChangeTest extends TestCase
 
     public function testAUserWhoMustChangeTheirPasswordIsRedirectedFromEveryPage(): void
     {
-        $user = User::factory()->worker()->create(['must_change_password' => true]);
+        $user = User::factory()->staff()->create(['must_change_password' => true]);
 
         $this->actingAs($user);
 
@@ -27,7 +27,7 @@ class PasswordChangeTest extends TestCase
 
     public function testAUserWhoMustChangeTheirPasswordCanStillLogOut(): void
     {
-        $user = User::factory()->worker()->create(['must_change_password' => true]);
+        $user = User::factory()->staff()->create(['must_change_password' => true]);
 
         $this->actingAs($user)->post(route('logout'))->assertRedirect(route('home'));
 
@@ -36,7 +36,7 @@ class PasswordChangeTest extends TestCase
 
     public function testChangingThePasswordClearsTheFlagAndOpensTheApp(): void
     {
-        $user = User::factory()->worker()->create(['must_change_password' => true]);
+        $user = User::factory()->staff()->create(['must_change_password' => true]);
 
         $this->actingAs($user);
 
@@ -57,7 +57,7 @@ class PasswordChangeTest extends TestCase
 
     public function testTheNewPasswordMustFollowThePasswordRules(): void
     {
-        $user = User::factory()->worker()->create(['must_change_password' => true]);
+        $user = User::factory()->staff()->create(['must_change_password' => true]);
 
         $this->actingAs($user);
 
@@ -73,7 +73,7 @@ class PasswordChangeTest extends TestCase
 
     public function testTheCurrentPasswordMustBeCorrect(): void
     {
-        $user = User::factory()->worker()->create(['must_change_password' => true]);
+        $user = User::factory()->staff()->create(['must_change_password' => true]);
 
         $this->actingAs($user);
 
@@ -89,21 +89,21 @@ class PasswordChangeTest extends TestCase
 
     public function testUsersWithoutTheFlagAreNotRedirected(): void
     {
-        $this->actingAs(User::factory()->worker()->create());
+        $this->actingAs(User::factory()->staff()->create());
 
         $this->get(route('clock'))->assertOk();
     }
 
     public function testAUserWhoMustChangeTheirPasswordCannotRunOtherLivewireActions(): void
     {
-        $this->actingAs(User::factory()->worker()->create(['must_change_password' => true]));
+        $this->actingAs(User::factory()->staff()->create(['must_change_password' => true]));
 
         $this->livewireUpdate('settings.profile')->assertForbidden();
     }
 
     public function testLivewireRequestsForTheChangePasswordPageAreAllowed(): void
     {
-        $this->actingAs(User::factory()->worker()->create(['must_change_password' => true]));
+        $this->actingAs(User::factory()->staff()->create(['must_change_password' => true]));
 
         $this->assertNotSame(403, $this->livewireUpdate('auth.change-password')->getStatusCode());
     }

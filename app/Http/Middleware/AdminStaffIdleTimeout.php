@@ -17,7 +17,7 @@ class AdminStaffIdleTimeout
     /**
      * Log out admin and staff after the idle minutes in System Settings (30 by default, PRD
      * section 8) without a request.
-     * Workers keep the normal session lifetime.
+     * Workers cannot sign in (T-21).
      */
     public function handle(Request $request, Closure $next): Response
     {

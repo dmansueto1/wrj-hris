@@ -110,24 +110,24 @@ class EditUserTest extends TestCase
     public function testADeactivatedUserCannotLogInAndReactivatingRestoresAccess(): void
     {
         $admin = User::factory()->admin()->create();
-        $worker = User::factory()->worker()->create();
+        $staff = User::factory()->staff()->create();
         $this->actingAs($admin);
 
-        Livewire::test(Edit::class, ['user' => $worker])->call('deactivate')->assertHasNoErrors();
-        $this->assertSame(User::STATUS_INACTIVE, $worker->fresh()->status);
+        Livewire::test(Edit::class, ['user' => $staff])->call('deactivate')->assertHasNoErrors();
+        $this->assertSame(User::STATUS_INACTIVE, $staff->fresh()->status);
 
         auth()->logout();
-        $this->post(route('login.store'), ['username' => $worker->username, 'password' => 'password'])
+        $this->post(route('login.store'), ['username' => $staff->username, 'password' => 'password'])
             ->assertSessionHasErrors(['username' => __('auth.inactive')]);
         $this->assertGuest();
 
         $this->actingAs($admin);
-        Livewire::test(Edit::class, ['user' => $worker->fresh()])->call('reactivate')->assertHasNoErrors();
+        Livewire::test(Edit::class, ['user' => $staff->fresh()])->call('reactivate')->assertHasNoErrors();
 
         auth()->logout();
-        $this->post(route('login.store'), ['username' => $worker->username, 'password' => 'password'])
+        $this->post(route('login.store'), ['username' => $staff->username, 'password' => 'password'])
             ->assertSessionHasNoErrors();
-        $this->assertAuthenticatedAs($worker);
+        $this->assertAuthenticatedAs($staff);
     }
 
     public function testResetPasswordSetsATemporaryPasswordTheUserMustChange(): void

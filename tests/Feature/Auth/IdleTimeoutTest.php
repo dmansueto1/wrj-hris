@@ -49,16 +49,14 @@ class IdleTimeoutTest extends TestCase
         $this->assertAuthenticatedAs($admin);
     }
 
-    public function testAWorkerIsNotLoggedOutAfterThirtyOneMinutesIdle(): void
+    public function testAWorkerHasNoWebSessionToTimeOut(): void
     {
-        $worker = User::factory()->worker()->create();
+        // Workers cannot sign in (T-21): a signed-in worker is signed out on the first request.
+        $this->actingAs(User::factory()->worker()->create())
+            ->get(route('clock'))
+            ->assertRedirect(route('login'));
 
-        $this->actingAs($worker)->get(route('clock'))->assertOk();
-
-        $this->travel(31)->minutes();
-
-        $this->get(route('clock'))->assertOk();
-        $this->assertAuthenticatedAs($worker);
+        $this->assertGuest();
     }
 
     public function testAdminRestoredFromTheRememberCookieMustLogInAgain(): void
@@ -72,15 +70,22 @@ class IdleTimeoutTest extends TestCase
         $this->assertGuest();
     }
 
-    public function testAWorkerRestoredFromTheRememberCookieStaysLoggedIn(): void
+    public function testAWorkerGetsNoRememberCookie(): void
     {
         $worker = User::factory()->worker()->create();
 
-        $this->comeBackLaterWithTheRememberCookie($worker)
-            ->get(route('clock'))
-            ->assertOk();
+        // Workers cannot sign in (T-21), so "Remember me" never sets a cookie for them.
+        $login = $this->post(route('login.store'), [
+            'username' => $worker->username,
+            'password' => 'password',
+            'remember' => 'on',
+        ]);
 
-        $this->assertAuthenticatedAs($worker);
+        $recaller = collect($login->headers->getCookies())
+            ->first(fn ($cookie) => str_starts_with($cookie->getName(), 'remember_web_'));
+
+        $this->assertNull($recaller);
+        $this->assertGuest();
     }
 
     public function testATimedOutLivewireRequestGetsPageExpired(): void

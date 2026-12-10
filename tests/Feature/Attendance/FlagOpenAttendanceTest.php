@@ -149,10 +149,10 @@ class FlagOpenAttendanceTest extends TestCase
 
     public function testTheClockScreenShowsTheNoticeAndNeverSaysSession(): void
     {
-        $worker = User::factory()->worker()->create();
-        Attendance::factory()->for($worker)->onDate('2026-10-19')->flagged()->create();
+        $user = User::factory()->staff()->create();
+        Attendance::factory()->for($user)->onDate('2026-10-19')->flagged()->create();
         $this->travel(1)->days();
-        $this->actingAs($worker);
+        $this->actingAs($user);
 
         Livewire::test(Clock::class)
             ->assertSee(self::NOTICE)

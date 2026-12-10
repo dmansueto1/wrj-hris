@@ -30,7 +30,7 @@ class AuthenticationTest extends TestCase
 
     public function testUsersCanAuthenticateWithTheirUsername(): void
     {
-        $user = User::factory()->create(['first_name' => 'John', 'last_name' => 'Doe']);
+        $user = User::factory()->staff()->create(['first_name' => 'John', 'last_name' => 'Doe']);
 
         $response = $this->post(route('login.store'), [
             'username' => 'jdoe',
@@ -58,7 +58,7 @@ class AuthenticationTest extends TestCase
 
     public function testUsernameIsNotCaseSensitive(): void
     {
-        $user = User::factory()->create(['first_name' => 'John', 'last_name' => 'Doe']);
+        $user = User::factory()->staff()->create(['first_name' => 'John', 'last_name' => 'Doe']);
 
         $this->post(route('login.store'), [
             'username' => 'JDoe',
@@ -70,7 +70,7 @@ class AuthenticationTest extends TestCase
 
     public function testUsersCanNotAuthenticateWithTheirEmail(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->post(route('login.store'), [
             'username' => $user->email,
@@ -82,7 +82,7 @@ class AuthenticationTest extends TestCase
 
     public function testUsersCanNotAuthenticateWithInvalidPassword(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->post(route('login.store'), [
             'username' => $user->username,
@@ -94,7 +94,7 @@ class AuthenticationTest extends TestCase
 
     public function testTheLoginErrorIsShownAboveTheUsernameField(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->from(route('login'))->post(route('login.store'), [
             'username' => $user->username,
@@ -110,7 +110,7 @@ class AuthenticationTest extends TestCase
 
     public function testUsersCanLogout(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $response = $this->actingAs($user)->post(route('logout'));
 

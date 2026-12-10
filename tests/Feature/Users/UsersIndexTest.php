@@ -18,19 +18,20 @@ class UsersIndexTest extends TestCase
      */
     public static function nonAdminRoles(): array
     {
+        // Workers cannot sign in (T-21): they are signed out (302).
         return [
-            'staff' => ['staff'],
-            'worker' => ['worker'],
+            'staff' => ['staff', 403],
+            'worker' => ['worker', 302],
         ];
     }
 
     #[DataProvider('nonAdminRoles')]
-    public function testStaffAndWorkersGet403OnUsers(string $role): void
+    public function testStaffAndWorkersCannotOpenUsers(string $role, int $status): void
     {
         $this->actingAs(User::factory()->{$role}()->create())
             ->withSession(['auth.password_confirmed_at' => time()])
             ->get(route('users.index'))
-            ->assertForbidden();
+            ->assertStatus($status);
     }
 
     public function testAdminMustConfirmTheirPasswordFirst(): void

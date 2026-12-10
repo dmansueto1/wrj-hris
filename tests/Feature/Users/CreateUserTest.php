@@ -130,10 +130,11 @@ class CreateUserTest extends TestCase
             ->assertSee('jdoe');
     }
 
-    public function testTheNewWorkerLogsInAndIsForcedToChangeThePassword(): void
+    public function testANewStaffUserLogsInAndIsForcedToChangeThePassword(): void
     {
+        // Staff, because workers cannot sign in (T-21).
         $this->actingAs(User::factory()->admin()->create());
-        $this->fillForm()->call('save');
+        $this->fillForm()->set('role', 'staff')->call('save');
         auth()->logout();
 
         $this->post(route('login.store'), ['username' => 'jdoe', 'password' => 'Temp!Passw0rd1'])

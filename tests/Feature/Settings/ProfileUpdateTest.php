@@ -15,14 +15,14 @@ class ProfileUpdateTest extends TestCase
 
     public function testProfilePageIsDisplayed(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->staff()->create());
 
         $this->get(route('profile.edit'))->assertOk();
     }
 
     public function testProfileInformationCanBeUpdated(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user);
 
@@ -39,7 +39,7 @@ class ProfileUpdateTest extends TestCase
 
     public function testProfilePageWorksForAUserWithoutAnEmail(): void
     {
-        $user = User::factory()->create(['email' => null]);
+        $user = User::factory()->staff()->create(['email' => null]);
 
         $this->actingAs($user)->get(route('profile.edit'))->assertOk();
 
@@ -53,7 +53,7 @@ class ProfileUpdateTest extends TestCase
 
     public function testTheProfileFormDoesNotChangeTheName(): void
     {
-        $user = User::factory()->create(['first_name' => 'John', 'last_name' => 'Doe']);
+        $user = User::factory()->staff()->create(['first_name' => 'John', 'last_name' => 'Doe']);
 
         $this->actingAs($user);
 
@@ -68,7 +68,7 @@ class ProfileUpdateTest extends TestCase
 
     public function testEmailVerificationStatusIsUnchangedWhenEmailAddressIsUnchanged(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user);
 
@@ -82,7 +82,7 @@ class ProfileUpdateTest extends TestCase
 
     public function testUserCanDeleteTheirAccount(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user);
 
@@ -98,7 +98,7 @@ class ProfileUpdateTest extends TestCase
 
     public function testCorrectPasswordMustBeProvidedToDeleteAccount(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->actingAs($user);
 
@@ -112,7 +112,7 @@ class ProfileUpdateTest extends TestCase
 
     public function testTheProfilePageShowsTheUsersOwnUsernameReadOnly(): void
     {
-        $this->actingAs(User::factory()->create(['first_name' => 'Maria', 'last_name' => 'Santos']));
+        $this->actingAs(User::factory()->staff()->create(['first_name' => 'Maria', 'last_name' => 'Santos']));
 
         $html = $this->get(route('profile.edit'))->assertOk()->getContent();
 

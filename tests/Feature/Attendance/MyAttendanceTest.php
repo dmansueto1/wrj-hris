@@ -28,7 +28,8 @@ class MyAttendanceTest extends TestCase
      */
     public static function roles(): array
     {
-        return ['admin' => ['admin'], 'staff' => ['staff'], 'worker' => ['worker']];
+        // Workers cannot sign in (T-21).
+        return ['admin' => ['admin'], 'staff' => ['staff']];
     }
 
     #[DataProvider('roles')]
@@ -147,13 +148,13 @@ class MyAttendanceTest extends TestCase
 
     public function testTheOwnPageShowsNoPesoAmountsAndNoPhotos(): void
     {
-        $worker = User::factory()->worker()->create();
-        Attendance::factory()->for($worker)->onDate('2026-10-19')->create([
+        $user = User::factory()->staff()->create();
+        Attendance::factory()->for($user)->onDate('2026-10-19')->create([
             'clock_in_photo_path' => 'attendance-photos/2026/10/1-in-a.jpg',
             'clock_out_photo_path' => 'attendance-photos/2026/10/1-out-b.jpg',
         ]);
 
-        $html = $this->actingAs($worker)->get(route('attendance.mine'))->assertOk()->getContent();
+        $html = $this->actingAs($user)->get(route('attendance.mine'))->assertOk()->getContent();
 
         $this->assertStringNotContainsString('₱', $html);
         $this->assertStringNotContainsString('360.00', $html);
@@ -163,11 +164,11 @@ class MyAttendanceTest extends TestCase
 
     public function testTheStatusIsPresentOrAbsentLikeAllAttendanceAndNeverSession(): void
     {
-        $worker = User::factory()->worker()->create();
-        Attendance::factory()->for($worker)->onDate('2026-10-20')->create();
-        Attendance::factory()->for($worker)->onDate('2026-10-21')->open()->create();
+        $user = User::factory()->staff()->create();
+        Attendance::factory()->for($user)->onDate('2026-10-20')->create();
+        Attendance::factory()->for($user)->onDate('2026-10-21')->open()->create();
 
-        $this->actingAs($worker)
+        $this->actingAs($user)
             ->get(route('attendance.mine'))
             ->assertOk()
             ->assertSeeHtml('data-test="presence-present"')

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\AttendanceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 class ClockScreenTest extends TestCase
@@ -35,7 +36,7 @@ class ClockScreenTest extends TestCase
 
     public function testTheHomePageIsTheDashboardAndTheClockPageStillOpens(): void
     {
-        $this->actingAs(User::factory()->worker()->create());
+        $this->actingAs(User::factory()->staff()->create());
 
         // T-15.1: the Dashboard is the home page; it links to Clock In/Out.
         $this->get('/')->assertRedirect(route('dashboard'));
@@ -228,7 +229,10 @@ class ClockScreenTest extends TestCase
 
     public function testAUserWithoutTheClockPermissionGets403(): void
     {
-        $this->actingAs(User::factory()->create());
+        // Only `app.sign-in` (T-21), so the user stays signed in and the clock permission is what fails.
+        $user = User::factory()->create();
+        $user->givePermissionTo(Permission::findOrCreate('app.sign-in', 'web'));
+        $this->actingAs($user);
 
         $this->get(route('clock'))->assertForbidden();
         Livewire::test(Clock::class)->assertForbidden();

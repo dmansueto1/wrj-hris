@@ -12,7 +12,7 @@ class LoginSecurityTest extends TestCase
 
     public function testLoginByEmployeeNumberFails(): void
     {
-        $user = User::factory()->create(['employee_no' => 'EMP-0042']);
+        $user = User::factory()->staff()->create(['employee_no' => 'EMP-0042']);
 
         $this->post(route('login.store'), [
             'username' => 'EMP-0042',
@@ -25,7 +25,7 @@ class LoginSecurityTest extends TestCase
 
     public function testInactiveUserIsRejectedWithTheInactiveMessage(): void
     {
-        $user = User::factory()->inactive()->create();
+        $user = User::factory()->staff()->inactive()->create();
 
         $this->post(route('login.store'), [
             'username' => $user->username,
@@ -39,7 +39,7 @@ class LoginSecurityTest extends TestCase
 
     public function testInactiveUserWithAWrongPasswordGetsTheNormalFailureMessage(): void
     {
-        $user = User::factory()->inactive()->create();
+        $user = User::factory()->staff()->inactive()->create();
 
         $this->post(route('login.store'), [
             'username' => $user->username,
@@ -49,7 +49,7 @@ class LoginSecurityTest extends TestCase
 
     public function testTheSixthAttemptAfterFiveFailuresIsLockedEvenWithTheCorrectPassword(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->failLogin($user, 5);
 
@@ -65,7 +65,7 @@ class LoginSecurityTest extends TestCase
 
     public function testTheLockLastsFifteenMinutesFromTheFifthFailure(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->failLogin($user, 4);
         $this->travel(10)->minutes();
@@ -83,7 +83,7 @@ class LoginSecurityTest extends TestCase
 
     public function testASuccessfulLoginClearsTheFailedAttempts(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->staff()->create();
 
         $this->failLogin($user, 4);
         $this->post(route('login.store'), ['username' => $user->username, 'password' => 'password']);
@@ -98,8 +98,8 @@ class LoginSecurityTest extends TestCase
 
     public function testTheLockIsPerUsernameSoOtherUsersCanStillLogIn(): void
     {
-        $locked = User::factory()->create();
-        $other = User::factory()->create();
+        $locked = User::factory()->staff()->create();
+        $other = User::factory()->staff()->create();
 
         $this->failLogin($locked, 5);
 
