@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AttendancePhotoController;
+use App\Http\Controllers\ReportExportController;
 use App\Livewire\Attendance;
 use App\Livewire\Auth\ChangePassword;
 use App\Livewire\MaterialEntries;
@@ -61,6 +62,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware(Navigation::middlewareFor('material-entries.index'))->group(function () {
         Route::livewire('material-entries/create', MaterialEntries\Create::class)->name('material-entries.create');
         Route::livewire('material-entries/{materialEntry}/edit', MaterialEntries\Edit::class)->name('material-entries.edit');
+    });
+
+    // Report downloads (T-18): Excel or PDF, same protection as /reports.
+    Route::middleware(Navigation::middlewareFor('reports.index'))->group(function () {
+        Route::get('reports/attendance/{format}', [ReportExportController::class, 'attendance'])
+            ->whereIn('format', ['xlsx', 'pdf'])
+            ->name('reports.attendance');
+        Route::get('reports/project-expenses/{format}', [ReportExportController::class, 'projectExpenses'])
+            ->whereIn('format', ['xlsx', 'pdf'])
+            ->name('reports.project-expenses');
     });
 
     // Users masterfile (T-06): add and edit screens, same protection as the list.

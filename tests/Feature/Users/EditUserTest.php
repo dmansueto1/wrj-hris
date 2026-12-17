@@ -145,13 +145,13 @@ class EditUserTest extends TestCase
         $this->assertTrue($worker->must_change_password);
     }
 
-    public function testResetPasswordFollowsThePasswordRules(): void
+    public function testResetPasswordNeedsAtLeastFourCharacters(): void
     {
         $this->actingAs(User::factory()->admin()->create());
         $worker = User::factory()->worker()->create();
 
         Livewire::test(Edit::class, ['user' => $worker])
-            ->set('new_password', 'short')
+            ->set('new_password', '123')
             ->call('resetPassword')
             ->assertHasErrors('new_password');
 

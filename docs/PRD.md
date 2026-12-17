@@ -68,7 +68,7 @@ Phase 1 is a responsive web system only, used through a browser; it requires an 
 
 | In scope | Out of scope |
 | --- | --- |
-| Login with strong password rules and lockout | Two-factor authentication |
+| Login with a minimum password length and lockout | Two-factor authentication |
 | Clock in/out with project selection, multiple sessions per day | Native mobile apps (Android / iOS) |
 | Per-user hourly rate with rate history | Offline mode / offline sync |
 | Automatic labor cost per session | Payroll, payslips, overtime, holiday pay |
@@ -85,7 +85,7 @@ Phase 1 is a responsive web system only, used through a browser; it requires an 
 **US-01 – As any user, I want to log in securely so only I can record my attendance.**
 
 - Login uses a username plus password. The username is the first letter of the first name plus the last name (John Doe → `jdoe`); if it is taken, a number is added (`jdoe2`).
-- Passwords must be at least 8 characters with upper and lower case letters, a number and a symbol.
+- Passwords must be at least 4 characters; there are no other password rules (no case, number or symbol requirement).
 - After 5 failed attempts the account is locked for 15 minutes.
 - Inactive users cannot log in.
 - Workers cannot log in to the web app (T-21): a worker's correct username and password on the login page get the same "incorrect credentials" answer as a wrong password, and the attempt counts toward the lockout. Workers clock in and out at the shared kiosk with the same username and password. A worker who is already logged in, or a user whose role is changed to Worker, is logged out on the next page load.
@@ -237,11 +237,11 @@ running_expenses = Σ labor_cost (closed sessions) + Σ material_cost
 
 ## 8. Non-Functional Requirements
 
-Security in Phase 1 relies on strong passwords, lockout and strict roles; two-factor authentication is deferred.
+Security in Phase 1 relies on lockout and strict roles, with a 4-character minimum password; two-factor authentication is deferred.
 
 | Area | Requirement |
 | --- | --- |
-| Password policy | Minimum 8 characters, mixed case, number, symbol; rejects known breached passwords |
+| Password policy | Minimum 4 characters; no other rules |
 | Password storage | Hashed with bcrypt or argon2id; never stored in plain text |
 | Brute-force protection | 5 failed attempts → 15-minute lockout per account and IP |
 | Sessions | HTTPS only, secure HttpOnly cookies, 30-minute idle timeout for Admin, Staff and Warehouseman |
