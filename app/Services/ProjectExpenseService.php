@@ -10,7 +10,10 @@ use App\Models\User;
 use App\Support\Money;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * Running expenses of a project (T-16, PRD 7.3 and US-31): labor of counted attendance (Clocked Out
@@ -103,25 +106,38 @@ class ProjectExpenseService
      */
     public function laborByWorker(Project $project, ?string $from, ?string $to, int $perPage): LengthAwarePaginator
     {
-        $page = $this->labor($project, $from, $to)
-            ->toBase()
-            ->join('users', 'users.id', '=', 'attendances.user_id')
-            ->groupBy('attendances.user_id', 'users.last_name', 'users.first_name')
-            ->orderBy('users.last_name')
-            ->orderBy('users.first_name')
-            ->orderBy('attendances.user_id')
-            ->selectRaw('attendances.user_id, COUNT(*) AS attendances, COALESCE(SUM(attendances.hours_worked), 0) AS hours, COALESCE(SUM(attendances.labor_cost), 0) AS cost')
-            ->paginate($perPage);
+        $page = $this->laborByWorkerQuery($project, $from, $to)->paginate($perPage);
+        $users = $this->employeesOf(collect($page->items()));
 
-        // One query for the employees on this page (archived ones too, so past labor keeps its name).
-        $users = User::withTrashed()->whereIn('id', collect($page->items())->pluck('user_id'))->get()->keyBy('id');
+        return $page->through(fn (object $row) => self::laborByWorkerRow($row, $users));
+    }
 
-        return $page->through(fn (object $row) => [
-            'user' => $users[$row->user_id],
-            'attendances' => (int) $row->attendances,
-            'hours' => self::decimal2($row->hours),
-            'cost' => self::decimal2($row->cost),
-        ]);
+    /**
+     * The same rows as laborByWorker(), all of them at once (the project expense report, T-18).
+     *
+     * @return Collection<int, array{user: User, attendances: int, hours: string, cost: string}>
+     */
+    public function allLaborByWorker(Project $project, ?string $from, ?string $to): Collection
+    {
+        $rows = $this->laborByWorkerQuery($project, $from, $to)->get();
+        $users = $this->employeesOf($rows);
+
+        return $rows->map(fn (object $row) => self::laborByWorkerRow($row, $users))->values();
+    }
+
+    /**
+     * Every material entry of the project in the date range, oldest first, with its material
+     * (archived ones too), for the project expense report's materials list (T-18).
+     *
+     * @return EloquentCollection<int, ProjectMaterialEntry>
+     */
+    public function materialEntries(Project $project, ?string $from, ?string $to): EloquentCollection
+    {
+        return $this->materials($project, $from, $to)
+            ->with('material')
+            ->orderBy('entry_date')
+            ->orderBy('id')
+            ->get();
     }
 
     /**
@@ -293,6 +309,46 @@ class ProjectExpenseService
             Money::toCentavos(self::decimal2($project->getAttribute('labor_total')))
             + Money::toCentavos(self::decimal2($project->getAttribute('materials_total')))
         );
+    }
+
+    /**
+     * Hours and labor cost per employee of the project, by last name.
+     */
+    private function laborByWorkerQuery(Project $project, ?string $from, ?string $to): QueryBuilder
+    {
+        return $this->labor($project, $from, $to)
+            ->toBase()
+            ->join('users', 'users.id', '=', 'attendances.user_id')
+            ->groupBy('attendances.user_id', 'users.last_name', 'users.first_name')
+            ->orderBy('users.last_name')
+            ->orderBy('users.first_name')
+            ->orderBy('attendances.user_id')
+            ->selectRaw('attendances.user_id, COUNT(*) AS attendances, COALESCE(SUM(attendances.hours_worked), 0) AS hours, COALESCE(SUM(attendances.labor_cost), 0) AS cost');
+    }
+
+    /**
+     * One query for the employees of these rows (archived ones too, so past labor keeps its name).
+     *
+     * @param  Collection<int, object>  $rows
+     * @return EloquentCollection<int, User>
+     */
+    private function employeesOf(Collection $rows): EloquentCollection
+    {
+        return User::withTrashed()->whereIn('id', $rows->pluck('user_id'))->get()->keyBy('id');
+    }
+
+    /**
+     * @param  EloquentCollection<int, User>  $users
+     * @return array{user: User, attendances: int, hours: string, cost: string}
+     */
+    private static function laborByWorkerRow(object $row, EloquentCollection $users): array
+    {
+        return [
+            'user' => $users[$row->user_id],
+            'attendances' => (int) $row->attendances,
+            'hours' => self::decimal2($row->hours),
+            'cost' => self::decimal2($row->cost),
+        ];
     }
 
     /**

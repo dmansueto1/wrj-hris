@@ -37,16 +37,7 @@ class AppServiceProvider extends ServiceProvider
             app()->isProduction(),
         );
 
-        // PRD section 8: min 8, mixed case, numbers, symbols. The breached-password
-        // check calls an outside service, so it only runs in production.
-        Password::defaults(function (): Password {
-            $rule = Password::min(8)
-                ->mixedCase()
-                ->letters()
-                ->numbers()
-                ->symbols();
-
-            return app()->isProduction() ? $rule->uncompromised() : $rule;
-        });
+        // PRD section 8: at least 4 characters, nothing else (no case, number, symbol or breached-password check).
+        Password::defaults(fn (): Password => Password::min(4));
     }
 }

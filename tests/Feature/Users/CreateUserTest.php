@@ -186,11 +186,12 @@ class CreateUserTest extends TestCase
         $this->fillForm()->set('hourly_rate', '99999.99')->call('save')->assertHasNoErrors();
     }
 
-    public function testTheTemporaryPasswordMustFollowThePasswordRules(): void
+    public function testTheTemporaryPasswordNeedsAtLeastFourCharacters(): void
     {
         $this->actingAs(User::factory()->admin()->create());
 
-        $this->fillForm()->set('password', 'password123')->call('save')->assertHasErrors('password');
+        $this->fillForm()->set('password', '123')->call('save')->assertHasErrors('password');
+        $this->fillForm()->set('password', '1234')->call('save')->assertHasNoErrors();
     }
 
     public function testTheRoleMustBeAKnownRole(): void

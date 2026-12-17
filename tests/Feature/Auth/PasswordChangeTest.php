@@ -55,7 +55,7 @@ class PasswordChangeTest extends TestCase
         $this->get(route('clock'))->assertOk();
     }
 
-    public function testTheNewPasswordMustFollowThePasswordRules(): void
+    public function testTheNewPasswordNeedsAtLeastFourCharacters(): void
     {
         $user = User::factory()->staff()->create(['must_change_password' => true]);
 
@@ -63,8 +63,8 @@ class PasswordChangeTest extends TestCase
 
         Livewire::test(ChangePassword::class)
             ->set('current_password', 'password')
-            ->set('password', 'password123')
-            ->set('password_confirmation', 'password123')
+            ->set('password', '123')
+            ->set('password_confirmation', '123')
             ->call('changePassword')
             ->assertHasErrors('password');
 

@@ -15,13 +15,11 @@ class PasswordPolicyTest extends TestCase
     public static function passwords(): array
     {
         return [
-            'common weak password' => ['password123', false],
-            'too short (7 characters)' => ['Sh0rt!p', false],
-            'no symbol' => ['Str0ngPassw0rd', false],
-            'no number' => ['Strong!Password', false],
-            'no upper case' => ['str0ng!passw0rd', false],
-            'exactly 8 characters' => ['Sh0rt!pw', true],
-            'strong' => ['Str0ng!Passw0rd', true],
+            'too short (3 characters)' => ['123', false],
+            'exactly 4 digits' => ['1234', true],
+            'letters only' => ['abcd', true],
+            'lower case with a number' => ['password123', true],
+            'with symbols' => ['Str0ng!Passw0rd', true],
         ];
     }
 
