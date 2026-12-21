@@ -27,6 +27,8 @@ class AttendancePhotoTest extends TestCase
 
         Storage::fake('local');
         Settings::fake(['attendance_require_photo' => '1']);
+        // These kiosk tests use username and password (T-23: sign-in mode).
+        Settings::fake(['kiosk_require_login' => '1']);
     }
 
     public function testClockInAndOutOnTheClockScreenSaveBothPhotos(): void

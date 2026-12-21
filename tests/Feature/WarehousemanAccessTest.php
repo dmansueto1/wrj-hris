@@ -10,6 +10,7 @@ use App\Models\Project;
 use App\Models\ProjectMaterialEntry;
 use App\Models\User;
 use App\Services\MaterialEntryService;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
@@ -124,6 +125,7 @@ class WarehousemanAccessTest extends TestCase
 
     public function testAWarehousemanCanClockInAtTheKiosk(): void
     {
+        Settings::fake(['kiosk_require_login' => '1']); // T-23: sign-in mode
         $warehouseman = User::factory()->warehouseman()->create();
         $project = Project::factory()->ongoing()->create();
 

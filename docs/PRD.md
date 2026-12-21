@@ -88,7 +88,7 @@ Phase 1 is a responsive web system only, used through a browser; it requires an 
 - Passwords must be at least 4 characters; there are no other password rules (no case, number or symbol requirement).
 - After 5 failed attempts the account is locked for 15 minutes.
 - Inactive users cannot log in.
-- Workers cannot log in to the web app (T-21): a worker's correct username and password on the login page get the same "incorrect credentials" answer as a wrong password, and the attempt counts toward the lockout. Workers clock in and out at the shared kiosk with the same username and password. A worker who is already logged in, or a user whose role is changed to Worker, is logged out on the next page load.
+- Workers cannot log in to the web app (T-21): a worker's correct username and password on the login page get the same "incorrect credentials" answer as a wrong password, and the attempt counts toward the lockout. Workers clock in and out at the shared kiosk: by default they pick their name from a searchable list; with "Ask for username and password at the kiosk" on in System Settings (T-23) they enter the same username and password. A worker who is already logged in, or a user whose role is changed to Worker, is logged out on the next page load.
 - Users are logged out after 30 minutes of inactivity (Admin, Staff and Warehouseman).
 
 **US-02 – As any user, I want to reset my password if I forget it.**
@@ -163,7 +163,7 @@ Phase 1 is a responsive web system only, used through a browser; it requires an 
 
 ## 6. Clock In/Out Flow
 
-Workers start at the kiosk (enter username and password, never logged in); everyone else logs in.
+Workers start at the kiosk (pick their name, or enter username and password when the kiosk sign-in setting is on; never logged in); everyone else logs in.
 
 ```text
 Log in (or verify at the kiosk) → Open session?
@@ -333,7 +333,8 @@ These cases are for Flexible users (no shift). For users with a shift, the count
 
 ### 10.4 Required feature tests
 
-- **Login:** valid login by username; login by email or employee number rejected; wrong password rejected; lockout after 5 failed attempts; inactive user blocked; a worker with the correct password rejected as incorrect credentials while still able to clock in at the kiosk; registration page does not exist.
+- **Login:** valid login by username; login by email or employee number rejected; wrong password rejected; lockout after 5 failed attempts; inactive user blocked; a worker with the correct password rejected as incorrect credentials while still able to clock in at the kiosk (in sign-in mode); registration page does not exist.
+- **Kiosk name mode (T-23):** the kiosk lists only active users who can clock; a picked name clocks in and out without a password; photo and approved-device checks still apply.
 - **Clock in:** only Ongoing projects are listed; the hourly rate is saved at clock-in; a second clock-in while a session is open is rejected.
 - **Clock out:** hours and labor cost are saved; the project's running expenses increase by exactly that amount.
 - **Multiple sessions:** morning on Project A and afternoon on Project B produce two sessions charged to the right projects; the lunch gap is not counted.

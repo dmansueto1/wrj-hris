@@ -35,11 +35,11 @@
 - `kiosk.blade.php`, step 1:
   - When `$requiresLogin`, keep today's form unchanged.
   - Otherwise show a form `wire:submit="choose"`:
-    - heading "Clock in or out", text "Choose your name to continue."
-    - `<x-searchable-select model="userId" :value="$userId" :options="$this->employeeOptions" :placeholder="__('Select your name')" :search-placeholder="__('Search name or employee no.')" :label="__('Your name')" data-test="kiosk-employee-select" />`
+    - heading "Clock in or out", text "Choose employee to continue."
+    - `<x-searchable-select model="userId" :value="$userId" :options="$this->employeeOptions" :placeholder="__('Select employee')" :search-placeholder="__('Search name or employee no.')" :label="__('Select employee')" data-test="kiosk-employee-select" />`
     - the `userId` error as a danger callout (`data-test="kiosk-name-error"`)
     - the same Continue button, `data-test="kiosk-continue-button"`, disabled while `! $wire.userId`
-  - The step indicator's first label is "Your name" in name mode and stays "Sign in" in sign-in mode.
+  - The step indicator's first label is "Select employee" in name mode, the field label is "Select employee", and stays "Sign in" in sign-in mode.
   - Name-mode text and controls are at least as large as today's (one-handed, tablet).
   - Never show "session" or "duty" on screen.
   - Update the view's top comment and the `Kiosk` class docblock to describe both modes.
@@ -49,7 +49,7 @@
 **Acceptance criteria**
 
 - [ ] System Settings → Attendance shows "Ask for username and password at the kiosk", Off by default (default label "Off"). Turning it on and saving is logged like every other setting.
-- [ ] With the setting Off, `/kiosk` shows no Username or Password field, only "Your name" with a searchable list of active users who can clock. For example "Dela Cruz, Juan" with hint "EMP-0101". Typing "dela" or "0101" filters the list.
+- [ ] With the setting Off, `/kiosk` shows no Username or Password field, only "Select employee" with a searchable list of active users who can clock. For example "Dela Cruz, Juan" with hint "EMP-0101". Typing "dela" or "0101" filters the list.
 - [ ] Picking "Dela Cruz, Juan" and pressing Continue shows "Hi, Juan Dela Cruz". Clock In with an Ongoing project then creates a Clocked In attendance, shows the toast ":name — Clocked In at 7:58 AM" and clears the screen for the next person.
 - [ ] Inactive and archived users, and users without `attendance.clock`, are not in the list. Sending their id with `choose` shows "Choose your name from the list." and creates nothing.
 - [ ] Continue with no name picked shows an error and does not go to step 2.
@@ -64,7 +64,7 @@
 
 - Unit: none (no money or hours calculation changes).
 - Feature (`tests/Feature/Attendance/KioskPickNameTest.php`, default setting = name mode):
-  - The kiosk shows "Your name" and `data-test="kiosk-employee-select"`, and no `wire:model="username"` or `wire:model="password"`.
+  - The kiosk shows "Select employee", "Choose employee to continue." and `data-test="kiosk-employee-select"`, and no `wire:model="username"` or `wire:model="password"`.
   - The list holds active users with `attendance.clock`, ordered "Abad, Ana" before "Cruz, Ben". It leaves out an inactive user, an archived user, and a user whose role has no `attendance.clock`.
   - `choose` with a valid id goes to step 2 (`verifiedUserId` set, "Hi, …" shown). `clockIn` with an Ongoing project creates one open attendance for that user, resets `userId` and `verifiedUserId`, and leaves the browser a guest.
   - A user with an open attendance sees Clock Out after `choose`, and `clockOut` closes it.
