@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\ProjectMaterialEntry;
 use App\Models\User;
 use App\Services\SystemSettingsService;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -31,6 +32,9 @@ class SettingsEffectsTest extends TestCase
 
         $this->travelTo('2026-10-19 07:00:00');
         $this->admin = User::factory()->admin()->create();
+
+        // These kiosk tests use username and password (T-23: sign-in mode).
+        Settings::fake(['kiosk_require_login' => '1']);
     }
 
     public function testThePhotoSettingTurnsThePhotoStepOnAndOff(): void

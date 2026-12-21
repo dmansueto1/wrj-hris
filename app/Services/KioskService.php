@@ -6,14 +6,19 @@ use App\Actions\Fortify\AuthenticateUser;
 use App\Models\Attendance;
 use App\Models\User;
 use App\Support\Auth\LoginRateLimiter;
+use App\Support\Settings;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Permission;
 
 /**
- * The shared site kiosk (T-10.1): checks a worker's username and password without logging them in,
- * and lists today's latest clock events so workers can confirm their own entry.
+ * The shared site kiosk (T-10.1): checks a worker's username and password, or (T-23, the default)
+ * the name they picked, without logging them in, and lists today's latest clock events so workers
+ * can confirm their own entry.
  */
 class KioskService
 {
@@ -53,6 +58,47 @@ class KioskService
 
         if (! $user->can('attendance.clock')) {
             throw ValidationException::withMessages(['username' => [__('Your account cannot clock in. Please contact the administrator.')]]);
+        }
+
+        return $user;
+    }
+
+    /**
+     * Whether the kiosk asks for username and password (System Settings, T-23). Off by default:
+     * workers pick their name from a list.
+     */
+    public function requiresLogin(): bool
+    {
+        return Settings::bool('kiosk_require_login');
+    }
+
+    /**
+     * The people the kiosk lists in name mode: active, not archived, allowed to clock, by last name.
+     *
+     * @return EloquentCollection<int, User>
+     */
+    public function selectable(): EloquentCollection
+    {
+        return $this->selectableQuery()
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->get(['id', 'first_name', 'last_name', 'employee_no']);
+    }
+
+    /**
+     * The person picked in name mode. Checked on the server with the same rules as the list,
+     * because the browser can send any id. No password and no lockout.
+     *
+     * @throws ValidationException when the id is not one of the listed people
+     */
+    public function choose(int|string $userId): User
+    {
+        $user = ctype_digit((string) $userId)
+            ? $this->selectableQuery()->whereKey((int) $userId)->first()
+            : null;
+
+        if ($user === null) {
+            throw ValidationException::withMessages(['userId' => [__('Choose your name from the list.')]]);
         }
 
         return $user;
@@ -119,6 +165,20 @@ class KioskService
     public static function nameFor(string $firstName, string $lastName): string
     {
         return Str::squish("{$firstName} {$lastName}");
+    }
+
+    /**
+     * @return Builder<User>
+     */
+    private function selectableQuery(): Builder
+    {
+        // Before the roles are seeded the permission does not exist and permission() would throw.
+        if (! Permission::query()->where('name', 'attendance.clock')->where('guard_name', 'web')->exists()) {
+            return User::query()->whereRaw('0 = 1');
+        }
+
+        // permission() includes permissions given through roles; SoftDeletes leaves archived users out.
+        return User::query()->active()->permission('attendance.clock');
     }
 
     /**

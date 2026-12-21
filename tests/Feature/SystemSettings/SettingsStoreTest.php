@@ -30,6 +30,7 @@ class SettingsStoreTest extends TestCase
         $this->assertTrue(Settings::bool('attendance_require_photo'));
         $this->assertTrue(Settings::bool('attendance_require_approved_device'));
         $this->assertSame(12, Settings::int('attendance_flag_after_hours'));
+        $this->assertFalse(Settings::bool('kiosk_require_login'));
         $this->assertSame(120, Settings::int('kiosk_verified_seconds'));
         $this->assertSame('0.20', Settings::string('material_markup_rate'));
         $this->assertSame(30, Settings::int('idle_logout_minutes'));

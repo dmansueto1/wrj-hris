@@ -6,6 +6,7 @@ use App\Livewire\Attendance\Kiosk;
 use App\Models\Attendance;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -86,6 +87,7 @@ class WorkerSignInTest extends TestCase
 
     public function testAWorkerCanStillClockInAtTheKiosk(): void
     {
+        Settings::fake(['kiosk_require_login' => '1']); // T-23: sign-in mode
         $worker = User::factory()->worker()->create();
         $project = Project::factory()->ongoing()->create();
 

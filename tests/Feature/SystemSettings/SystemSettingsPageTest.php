@@ -71,6 +71,7 @@ class SystemSettingsPageTest extends TestCase
                 'attendance_require_approved_device' => true,
                 'attendance_flag_after_hours' => '12',
                 'attendance_late_grace_minutes' => '0',
+                'kiosk_require_login' => false,
                 'kiosk_verified_seconds' => '120',
                 'material_markup_rate' => '20',
                 'idle_logout_minutes' => '30',
@@ -183,6 +184,24 @@ class SystemSettingsPageTest extends TestCase
         $this->assertSame($admin->id, $activity->causer_id);
         $this->assertEquals(['attendance_flag_after_hours' => '12', 'login_max_attempts' => '5'], $activity->properties['old']);
         $this->assertEquals(['attendance_flag_after_hours' => '8', 'login_max_attempts' => '3'], $activity->properties['new']);
+    }
+
+    public function testTheKioskSignInSettingIsOffByDefaultAndTurningItOnIsSavedAndLogged(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        Livewire::test(Index::class)
+            ->assertSet('values.kiosk_require_login', false)
+            ->assertSee('Ask for username and password at the kiosk')
+            ->set('values.kiosk_require_login', true)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertTrue(Settings::bool('kiosk_require_login'));
+        $activity = Activity::query()->where('log_name', 'settings')->sole();
+        $this->assertEquals(['kiosk_require_login' => '0'], $activity->properties['old']);
+        $this->assertEquals(['kiosk_require_login' => '1'], $activity->properties['new']);
     }
 
     public function testASaveWithNoChangeWritesNothing(): void

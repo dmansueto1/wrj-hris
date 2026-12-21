@@ -6,6 +6,7 @@ use App\Livewire\Attendance\Kiosk;
 use App\Models\Attendance;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -16,6 +17,14 @@ use Tests\TestCase;
 class KioskTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // These kiosk tests use username and password (T-23: sign-in mode).
+        Settings::fake(['kiosk_require_login' => '1']);
+    }
 
     public function testAGuestCanOpenTheKiosk(): void
     {

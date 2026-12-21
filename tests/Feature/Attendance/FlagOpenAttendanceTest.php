@@ -10,6 +10,7 @@ use App\Models\Attendance;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\AttendanceService;
+use App\Support\Settings;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,6 +30,9 @@ class FlagOpenAttendanceTest extends TestCase
 
         // Monday 2026-10-19, 7:00 AM.
         $this->travelTo('2026-10-19 07:00:00');
+
+        // These kiosk tests use username and password (T-23: sign-in mode).
+        Settings::fake(['kiosk_require_login' => '1']);
     }
 
     // ---- The command ------------------------------------------------------------------------

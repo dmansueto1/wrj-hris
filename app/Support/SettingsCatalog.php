@@ -58,9 +58,19 @@ class SettingsCatalog
             'unit' => 'minutes',
         ],
         [
+            // T-23: off, workers pick their name at the kiosk.
+            'key' => 'kiosk_require_login',
+            'label' => 'Ask for username and password at the kiosk',
+            'description' => 'Off: workers pick their name from a list. On: they enter their username and password.',
+            'group' => 'Attendance',
+            'type' => 'bool',
+            'default' => '0',
+            'unit' => '',
+        ],
+        [
             'key' => 'kiosk_verified_seconds',
-            'label' => 'Time to press Clock In or Clock Out after signing in at the kiosk',
-            'description' => 'After this, the worker enters their username and password again.',
+            'label' => 'Time to press Clock In or Clock Out at the kiosk',
+            'description' => 'After this, the worker picks their name or signs in again.',
             'group' => 'Attendance',
             'type' => 'int',
             'default' => '120',

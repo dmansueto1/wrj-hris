@@ -26,10 +26,13 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 /**
- * Shared site kiosk at /kiosk (T-10.1). No login: a worker enters username and password, then clocks
- * in or out. Nobody is logged in to the web app, and the screen clears right after each success.
+ * Shared site kiosk at /kiosk (T-10.1). Nobody is logged in to the web app, and the screen clears
+ * right after each success. Step 1 has two modes (System Settings "Ask for username and password at
+ * the kiosk", T-23): by default the worker picks their name from a list (choose()); with the setting
+ * on they enter username and password (verify()). Step 2, clock in or out, is the same in both.
  *
  * @property-read User|null $user
+ * @property-read list<array{value: string, label: string, hint: string|null}> $employeeOptions
  * @property-read Attendance|null $openDuty
  * @property-read Collection<int, Project> $projects
  */
@@ -43,6 +46,9 @@ class Kiosk extends Component
     public string $username = '';
 
     public string $password = '';
+
+    /** Name mode (T-23): the id of the person picked from the list, '' while none is picked. */
+    public string $userId = '';
 
     /**
      * The Ongoing project picked for clock-in, as the select's value. Empty (not null) so the
@@ -58,6 +64,10 @@ class Kiosk extends Component
     #[Locked]
     public ?int $verifiedAt = null;
 
+    /** How step 1 was passed: 'name' (T-23 name mode) or 'login' (username + password). Locked. */
+    #[Locked]
+    public ?string $verifiedBy = null;
+
     /**
      * "Request access" on a device that is not approved yet (T-11.1).
      */
@@ -72,6 +82,8 @@ class Kiosk extends Component
     public function verify(KioskService $kiosk): void
     {
         $this->ensureDeviceAllowed();
+        // A page left open from before the setting changed cannot use the other mode.
+        abort_unless($kiosk->requiresLogin(), 403);
         $this->resetErrorBag();
 
         try {
@@ -87,6 +99,26 @@ class Kiosk extends Component
 
         $this->verifiedUserId = $user->id;
         $this->verifiedAt = now()->getTimestamp();
+        $this->verifiedBy = 'login';
+        $this->projectId = '';
+    }
+
+    /**
+     * Step 1 in name mode (T-23): the picked person goes to step 2, like a correct password does.
+     */
+    public function choose(KioskService $kiosk): void
+    {
+        $this->ensureDeviceAllowed();
+        abort_if($kiosk->requiresLogin(), 403);
+        $this->resetErrorBag();
+
+        $this->validate(['userId' => ['required']], ['userId.required' => __('Choose your name from the list.')]);
+
+        $user = $kiosk->choose($this->userId);
+
+        $this->verifiedUserId = $user->id;
+        $this->verifiedAt = now()->getTimestamp();
+        $this->verifiedBy = 'name';
         $this->projectId = '';
     }
 
@@ -156,6 +188,20 @@ class Kiosk extends Component
         $this->resetErrorBag();
     }
 
+    /**
+     * The name list in name mode: "Dela Cruz, Juan" with the employee no. as the search hint.
+     *
+     * @return list<array{value: string, label: string, hint: string|null}>
+     */
+    #[Computed]
+    public function employeeOptions(): array
+    {
+        return app(KioskService::class)->selectable()
+            ->map(fn (User $person) => ['value' => (string) $person->id, 'label' => $person->listName(), 'hint' => $person->employee_no])
+            ->values()
+            ->all();
+    }
+
     #[Computed]
     public function user(): ?User
     {
@@ -204,6 +250,7 @@ class Kiosk extends Component
             'device' => $devices->find(request()),
             'displayName' => $this->user ? KioskService::nameFor($this->user->first_name, $this->user->last_name) : null,
             'photoRequired' => AttendancePhotos::required(),
+            'requiresLogin' => app(KioskService::class)->requiresLogin(),
         ]);
     }
 
@@ -216,13 +263,18 @@ class Kiosk extends Component
     }
 
     /**
-     * The verified worker, or null (back to step 1 with a message) when nobody was verified,
-     * the verification is older than the kiosk sign-in time in System Settings, or the account is gone.
+     * The verified (or, in name mode, picked) worker, or null (back to step 1 with a message) when
+     * nobody was verified, the verification is older than the kiosk sign-in time in System Settings, or the account is gone.
      */
     private function verifiedUser(): ?User
     {
-        // How long a verified worker has to press Clock In / Clock Out (System Settings).
-        $fresh = $this->verifiedAt !== null && now()->getTimestamp() - $this->verifiedAt <= Settings::int('kiosk_verified_seconds');
+        $requiresLogin = app(KioskService::class)->requiresLogin();
+
+        // How long a verified worker has to press Clock In / Clock Out (System Settings), and only in
+        // the mode they were verified in: a name picked before sign-in was turned on no longer counts.
+        $fresh = $this->verifiedAt !== null
+            && now()->getTimestamp() - $this->verifiedAt <= Settings::int('kiosk_verified_seconds')
+            && $this->verifiedBy === ($requiresLogin ? 'login' : 'name');
         $user = $fresh ? $this->user : null;
 
         // Re-check on every action: the role may have been removed since the credentials were verified.
@@ -232,7 +284,12 @@ class Kiosk extends Component
 
         if ($user === null) {
             $this->startOver();
-            $this->addError('username', __('Please enter your username and password again.'));
+
+            if ($requiresLogin) {
+                $this->addError('username', __('Please enter your username and password again.'));
+            } else {
+                $this->addError('userId', __('Please choose your name again.'));
+            }
         }
 
         return $user;

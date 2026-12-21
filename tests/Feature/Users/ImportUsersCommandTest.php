@@ -6,6 +6,7 @@ use App\Livewire\Attendance\Kiosk;
 use App\Models\Attendance;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
@@ -85,6 +86,7 @@ class ImportUsersCommandTest extends TestCase
 
     public function testAnImportedWorkerClocksInAtTheKioskWith1234WithoutAPasswordPrompt(): void
     {
+        Settings::fake(['kiosk_require_login' => '1']); // T-23: sign-in mode
         $file = $this->sheet([['EE NO', 'firstname', 'last name'], ['EMP-0101', 'Juan', 'Dela Cruz']]);
         $this->artisan('users:import', ['file' => $file, '--by' => 'hradmin', '--rate' => '80', '--output' => $this->credentialsPath()])
             ->assertSuccessful();

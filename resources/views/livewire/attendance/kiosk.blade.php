@@ -1,5 +1,6 @@
 {{--
-    Kiosk (T-10.1). Step 1: username + password. Step 2: Clock In (pick a project) or Clock Out.
+    Kiosk (T-10.1). Step 1: pick your name (default, T-23) or, with "Ask for username and password at
+    the kiosk" on in System Settings, username + password. Step 2: Clock In (pick a project) or Clock Out.
     x-data="clockPad" (resources/js/app.js) gets the browser location, then calls the Livewire action.
 --}}
 <div>
@@ -12,7 +13,7 @@
         {{-- Step indicator --}}
         @php($step = $this->user === null ? 1 : 2)
         <ol class="flex shrink-0 border-b border-zinc-100 text-xs font-semibold uppercase tracking-wider" aria-label="{{ __('Steps') }}">
-            @foreach ([1 => __('Sign in'), 2 => __('Clock in or out')] as $number => $label)
+            @foreach ([1 => $requiresLogin ? __('Sign in') : __('Select employee'), 2 => __('Clock in or out')] as $number => $label)
                 <li @class([
                     'flex flex-1 items-center gap-2 px-5 py-3 transition-colors duration-200',
                     'bg-warning-soft text-brand-navy' => $step === $number,
@@ -33,8 +34,46 @@
                 <flux:callout variant="danger" icon="exclamation-circle" :heading="$message" role="alert" class="mb-5" data-test="kiosk-error" />
             @enderror
 
-            @if ($this->user === null)
-                {{-- Step 1: sign in --}}
+            @if ($this->user === null && ! $requiresLogin)
+                {{-- Step 1, name mode (T-23): pick your name from the list --}}
+                <form wire:submit="choose" class="flex flex-col gap-5">
+                    <div>
+                        <h1 class="text-xl font-bold text-brand-navy">{{ __('Clock in or out') }}</h1>
+                        <p class="mt-1 text-sm text-zinc-500">{{ __('Choose employee to continue.') }}</p>
+                    </div>
+
+                    @error('userId')
+                        <flux:callout variant="danger" icon="exclamation-circle" :heading="$message" role="alert" data-test="kiosk-name-error" />
+                    @enderror
+
+                    <flux:field>
+                        <flux:label>{{ __('Select employee') }}</flux:label>
+                        <x-searchable-select
+                            model="userId"
+                            :value="$userId"
+                            :options="$this->employeeOptions"
+                            :placeholder="__('Select employee')"
+                            :search-placeholder="__('Search name or employee no.')"
+                            :label="__('Select employee')"
+                            data-test="kiosk-employee-select"
+                        />
+                    </flux:field>
+
+                    <button
+                        type="submit"
+                        class="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-blue px-5 font-semibold text-white shadow-card transition-colors duration-150 hover:bg-brand-blue-dark disabled:opacity-60"
+                        x-bind:disabled="! $wire.userId"
+                        wire:loading.attr="disabled"
+                        data-test="kiosk-continue-button"
+                    >
+                        <span wire:loading.remove wire:target="choose" class="flex items-center gap-2">
+                            {{ __('Continue') }} <flux:icon icon="arrow-right" class="size-4" />
+                        </span>
+                        <span wire:loading wire:target="choose">{{ __('Checking…') }}</span>
+                    </button>
+                </form>
+            @elseif ($this->user === null)
+                {{-- Step 1, sign-in mode: username and password --}}
                 <form wire:submit="verify" class="flex flex-col gap-5">
                     <div>
                         <h1 class="text-xl font-bold text-brand-navy">{{ __('Clock in or out') }}</h1>
